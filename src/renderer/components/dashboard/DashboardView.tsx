@@ -307,6 +307,7 @@ const ProjectsGrid = ({
     projectHasSettings,
     openSettingsTab,
     fetchClaudeProjectConfig,
+    selectClaudeProject,
   } = useStore(
     useShallow((s) => ({
       repositoryGroups: s.repositoryGroups,
