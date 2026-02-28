@@ -24,6 +24,7 @@ export const SettingsView = (): React.JSX.Element | null => {
   const pendingSettingsSection = useStore((s) => s.pendingSettingsSection);
   const clearPendingSettingsSection = useStore((s) => s.clearPendingSettingsSection);
   const claudeValidationResults = useStore((s) => s.claudeValidationResults);
+  const selectedClaudeProjectPath = useStore((s) => s.selectedClaudeProjectPath);
 
   // Consume pending section during render (React-recommended pattern for adjusting state on prop change)
   const [prevPending, setPrevPending] = useState<string | null>(null);
@@ -32,6 +33,15 @@ export const SettingsView = (): React.JSX.Element | null => {
     if (pendingSettingsSection) {
       setActiveSection(pendingSettingsSection as SettingsSection);
       clearPendingSettingsSection();
+    }
+  }
+
+  // Auto-navigate to Claude Config when a project is selected from the dashboard
+  const [prevProjectPath, setPrevProjectPath] = useState<string | null>(null);
+  if (selectedClaudeProjectPath !== prevProjectPath) {
+    setPrevProjectPath(selectedClaudeProjectPath);
+    if (selectedClaudeProjectPath) {
+      setActiveSection('claude-config');
     }
   }
 

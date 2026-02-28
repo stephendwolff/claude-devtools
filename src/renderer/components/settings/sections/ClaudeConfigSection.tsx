@@ -314,31 +314,37 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
   if (isProjectMode) {
     return (
       <div>
-        {/* Project header */}
-        <div className="mb-4">
+        {/* Project header banner */}
+        <div
+          className="mb-5 rounded-lg px-4 py-3"
+          style={{
+            backgroundColor: 'rgba(74, 222, 128, 0.06)',
+            border: '1px solid rgba(74, 222, 128, 0.25)',
+          }}
+        >
           <button
             onClick={() => selectClaudeProject(null)}
-            className="mb-3 flex items-center gap-1.5 text-xs transition-colors hover:opacity-80"
+            className="mb-2 flex items-center gap-1.5 text-xs transition-colors hover:opacity-80"
             style={{ color: 'var(--color-text-muted)' }}
           >
             <ChevronRight className="size-3 rotate-180" />
             Back to Global Settings
           </button>
-          <div className="flex items-center gap-3">
-            <h2 className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
+          <div className="flex items-center gap-2">
+            <SourceBadge level="project" />
+            <h2 className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
               {projectName}
             </h2>
-            <SourceBadge level="project" />
           </div>
           <p className="mt-1.5 text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            Project settings are in{' '}
+            Editing{' '}
             <code
               className="rounded px-1 py-0.5 font-mono text-[10px]"
               style={{ backgroundColor: 'var(--color-surface-raised)' }}
             >
               .claude/settings.json
-            </code>{' '}
-            &mdash; changes will appear in git.
+            </code>
+            . Settings shown at 50% opacity are inherited from global config and read-only here.
           </p>
         </div>
 
