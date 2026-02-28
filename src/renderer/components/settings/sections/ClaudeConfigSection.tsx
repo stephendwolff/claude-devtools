@@ -15,6 +15,7 @@ import { AlertTriangle, ChevronRight, Info, Loader2, XCircle } from 'lucide-reac
 import { SettingRow, SettingsSectionHeader, SettingsSelect, SettingsToggle } from '../components';
 import { KeyValueEditor } from '../components/KeyValueEditor';
 import { LayerManagementPanel } from '../components/LayerManagementPanel';
+import { SourceBadge } from '../components/SourceBadge';
 import { SourceBadgePopover } from '../components/SourceBadgePopover';
 import { StringListEditor } from '../components/StringListEditor';
 
@@ -108,6 +109,10 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
   const validationResults = useStore((s) => s.claudeValidationResults);
   const removeClaudeSetting = useStore((s) => s.removeClaudeSetting);
   const moveClaudeSetting = useStore((s) => s.moveClaudeSetting);
+  const selectedProjectPath = useStore((s) => s.selectedClaudeProjectPath);
+  const projectConfigs = useStore((s) => s.claudeProjectConfigs);
+  const selectClaudeProject = useStore((s) => s.selectClaudeProject);
+  const updateProjectSetting = useStore((s) => s.updateClaudeProjectSetting);
 
   // Layer management panel visibility
   const [showLayerPanel, setShowLayerPanel] = useState(false);
@@ -147,6 +152,50 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
   // Resolved settings lookup
   const resolved = useMemo(() => globalConfig?.resolved ?? [], [globalConfig]);
   const merged = useMemo(() => globalConfig?.merged ?? {}, [globalConfig]);
+
+  // Project mode derived state
+  const projectConfig = selectedProjectPath ? (projectConfigs[selectedProjectPath] ?? null) : null;
+  const isProjectMode = !!selectedProjectPath && !!projectConfig;
+
+  const projectMerged = useMemo(() => {
+    if (!projectConfig) return merged;
+    return { ...projectConfig.inherited.merged, ...projectConfig.project.data };
+  }, [projectConfig, merged]);
+
+  const projectResolved = useMemo((): { key: string; level: ClaudeConfigLevel }[] => {
+    if (!projectConfig) return resolved;
+    const projectKeys = new Set<string>();
+    const collectProjectKeys = (obj: Record<string, unknown>, prefix: string): void => {
+      for (const [k, v] of Object.entries(obj)) {
+        const fullKey = prefix ? `${prefix}.${k}` : k;
+        projectKeys.add(fullKey);
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+          collectProjectKeys(v as Record<string, unknown>, fullKey);
+        }
+      }
+    };
+    collectProjectKeys(projectConfig.project.data, '');
+
+    const result: { key: string; level: ClaudeConfigLevel }[] = [
+      ...projectConfig.inherited.resolved.map((r) => ({ key: r.key, level: r.level })),
+    ];
+
+    for (const key of projectKeys) {
+      const existingIdx = result.findIndex((r) => r.key === key);
+      if (existingIdx >= 0) {
+        result[existingIdx] = { key, level: 'project' };
+      } else {
+        result.push({ key, level: 'project' });
+      }
+    }
+
+    return result;
+  }, [projectConfig, resolved]);
+
+  const projectName = selectedProjectPath
+    ? (selectedProjectPath.replace(/\\/g, '/').split('/').filter(Boolean).pop() ??
+      selectedProjectPath)
+    : '';
 
   // Index validation results by key for per-field lookup
   const validationsByKey = useMemo(() => {
@@ -206,6 +255,15 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
     [moveClaudeSetting]
   );
 
+  const handleProjectSettingChange = useCallback(
+    (key: string, value: unknown) => {
+      if (!selectedProjectPath) return;
+      const keyPath = key.split('.');
+      void updateProjectSetting(selectedProjectPath, keyPath, value);
+    },
+    [selectedProjectPath, updateProjectSetting]
+  );
+
   // ── Render layer management panel ──────────────────────────────────────
 
   if (showLayerPanel) {
@@ -220,6 +278,80 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
           void removeClaudeSetting(level, keyPath);
         }}
       />
+    );
+  }
+
+  // ── Render project config view ────────────────────────────────────────
+
+  if (isProjectMode) {
+    return (
+      <div>
+        {/* Project header */}
+        <div className="mb-4">
+          <button
+            onClick={() => selectClaudeProject(null)}
+            className="mb-3 flex items-center gap-1.5 text-xs transition-colors hover:opacity-80"
+            style={{ color: 'var(--color-text-muted)' }}
+          >
+            <ChevronRight className="size-3 rotate-180" />
+            Back to Global Settings
+          </button>
+          <div className="flex items-center gap-3">
+            <h2 className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
+              {projectName}
+            </h2>
+            <SourceBadge level="project" />
+          </div>
+          <p className="mt-1.5 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+            Project settings are in{' '}
+            <code
+              className="rounded px-1 py-0.5 font-mono text-[10px]"
+              style={{ backgroundColor: 'var(--color-surface-raised)' }}
+            >
+              .claude/settings.json
+            </code>{' '}
+            &mdash; changes will appear in git.
+          </p>
+        </div>
+
+        {/* Collapsible sections — same as global but with project data */}
+        {SECTIONS.map((section) => {
+          const settings = getSettingsBySection(section.id as ClaudeSettingDefinition['section']);
+          if (settings.length === 0) return null;
+
+          return (
+            <CollapsibleSection
+              key={section.id}
+              title={section.title}
+              expanded={!!expandedSections[section.id]}
+              onToggle={() => toggleSection(section.id)}
+            >
+              {settings.map((def) => {
+                const sourceLevel = getSourceLevel(def.key, projectResolved);
+                const isProjectLevel = sourceLevel === 'project';
+                const isInherited = !isProjectLevel && sourceLevel !== 'default';
+
+                return (
+                  <div key={def.key} style={{ opacity: isInherited ? 0.5 : 1 }}>
+                    <SettingField
+                      definition={def}
+                      value={getNestedValue(projectMerged, def.key)}
+                      sourceLevel={sourceLevel}
+                      disabled={isInherited}
+                      onChange={(value) => handleProjectSettingChange(def.key, value)}
+                      onCopyTo={handleCopyTo}
+                      onRemove={handleRemove}
+                      onManageLayers={() => {
+                        /* Layer management is global-only */
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </CollapsibleSection>
+          );
+        })}
+      </div>
     );
   }
 
