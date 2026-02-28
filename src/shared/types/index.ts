@@ -20,3 +20,6 @@ export type * from './visualization';
 
 // Re-export API types (ElectronAPI, ConfigAPI, etc.)
 export type * from './api';
+
+// Re-export Claude Config types (Claude Code's own settings)
+export type * from './claudeConfig';

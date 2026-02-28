@@ -8,9 +8,15 @@
 
 import type {
   AppConfig,
+  ClaudeConfigAPI,
+  ClaudeConfigValidationResult,
+  ClaudeGlobalConfig,
   ClaudeMdFileInfo,
+  ClaudeProjectConfig,
   ClaudeRootFolderSelection,
   ClaudeRootInfo,
+  ClaudeSettingsFile,
+  ClaudeVersionInfo,
   ConfigAPI,
   ContextInfo,
   ConversationGroup,
@@ -458,6 +464,50 @@ export class HttpAPIClient implements ElectronAPI {
       this.post('/api/config/hide-sessions', { projectId, sessionIds }),
     unhideSessions: (projectId: string, sessionIds: string[]): Promise<void> =>
       this.post('/api/config/unhide-sessions', { projectId, sessionIds }),
+  };
+
+  // ---------------------------------------------------------------------------
+  // Claude Config API (Claude Code's own settings — browser fallbacks)
+  // ---------------------------------------------------------------------------
+
+  claudeConfig: ClaudeConfigAPI = {
+    getVersion: async (): Promise<ClaudeVersionInfo | null> => {
+      console.warn('[HttpAPIClient] claudeConfig.getVersion is not available in browser mode');
+      return null;
+    },
+    getGlobal: async (): Promise<ClaudeGlobalConfig> => {
+      const emptyFile: ClaudeSettingsFile = { level: 'user', path: '', data: {}, exists: false };
+      return {
+        user: emptyFile,
+        local: { ...emptyFile, level: 'local' },
+        managed: { ...emptyFile, level: 'managed' },
+        merged: {},
+        resolved: [],
+      };
+    },
+    getProject: async (_projectPath: string): Promise<ClaudeProjectConfig | null> => null,
+    updateGlobal: async (
+      _level: 'user' | 'local',
+      _keyPath: string[],
+      _value: unknown
+    ): Promise<ClaudeGlobalConfig> => {
+      console.warn('[HttpAPIClient] claudeConfig.updateGlobal is not available in browser mode');
+      return await this.claudeConfig.getGlobal();
+    },
+    updateProject: async (
+      _projectPath: string,
+      _keyPath: string[],
+      _value: unknown
+    ): Promise<ClaudeProjectConfig | null> => {
+      console.warn('[HttpAPIClient] claudeConfig.updateProject is not available in browser mode');
+      return null;
+    },
+    validate: async (
+      _data: Record<string, unknown>,
+      _level: string,
+      _sourcePath: string
+    ): Promise<ClaudeConfigValidationResult[]> => [],
+    hasSettings: async (_projectPaths: string[]): Promise<Record<string, boolean>> => ({}),
   };
 
   // ---------------------------------------------------------------------------

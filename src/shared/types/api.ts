@@ -8,6 +8,12 @@
  */
 
 import type {
+  ClaudeConfigValidationResult,
+  ClaudeGlobalConfig,
+  ClaudeProjectConfig,
+  ClaudeVersionInfo,
+} from './claudeConfig';
+import type {
   AppConfig,
   DetectedError,
   NotificationTrigger,
@@ -143,6 +149,36 @@ export interface WslClaudeRootCandidate {
   path: string;
   /** True if this root contains "projects" directory */
   hasProjectsDir: boolean;
+}
+
+// =============================================================================
+// Claude Config API (Claude Code's own settings management)
+// =============================================================================
+
+/**
+ * Claude Config API exposed via preload.
+ * Manages Claude Code's own settings files (separate from app config).
+ */
+export interface ClaudeConfigAPI {
+  getVersion: () => Promise<ClaudeVersionInfo | null>;
+  getGlobal: () => Promise<ClaudeGlobalConfig>;
+  getProject: (projectPath: string) => Promise<ClaudeProjectConfig | null>;
+  updateGlobal: (
+    level: 'user' | 'local',
+    keyPath: string[],
+    value: unknown
+  ) => Promise<ClaudeGlobalConfig>;
+  updateProject: (
+    projectPath: string,
+    keyPath: string[],
+    value: unknown
+  ) => Promise<ClaudeProjectConfig | null>;
+  validate: (
+    data: Record<string, unknown>,
+    level: string,
+    sourcePath: string
+  ) => Promise<ClaudeConfigValidationResult[]>;
+  hasSettings: (projectPaths: string[]) => Promise<Record<string, boolean>>;
 }
 
 // =============================================================================
@@ -383,6 +419,9 @@ export interface ElectronAPI {
 
   // Config API
   config: ConfigAPI;
+
+  // Claude Config API (Claude Code's own settings)
+  claudeConfig: ClaudeConfigAPI;
 
   // Deep link navigation
   session: SessionAPI;

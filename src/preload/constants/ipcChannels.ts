@@ -174,3 +174,28 @@ export const WINDOW_IS_MAXIMIZED = 'window:isMaximized';
 
 /** Relaunch the application */
 export const APP_RELAUNCH = 'app:relaunch';
+
+// =============================================================================
+// Claude Config API Channels (Claude Code's own settings)
+// =============================================================================
+
+/** Get Claude Code version info */
+export const CLAUDE_CONFIG_GET_VERSION = 'claude-config:get-version';
+
+/** Get global Claude Code config (user + local + managed) */
+export const CLAUDE_CONFIG_GET_GLOBAL = 'claude-config:get-global';
+
+/** Get project-level Claude Code config */
+export const CLAUDE_CONFIG_GET_PROJECT = 'claude-config:get-project';
+
+/** Update a global Claude Code setting */
+export const CLAUDE_CONFIG_UPDATE_GLOBAL = 'claude-config:update-global';
+
+/** Update a project-level Claude Code setting */
+export const CLAUDE_CONFIG_UPDATE_PROJECT = 'claude-config:update-project';
+
+/** Validate Claude Code settings */
+export const CLAUDE_CONFIG_VALIDATE = 'claude-config:validate';
+
+/** Batch check which projects have .claude/settings.json */
+export const CLAUDE_CONFIG_HAS_SETTINGS = 'claude-config:has-settings';

@@ -16,6 +16,11 @@
 import { createLogger } from '@shared/utils/logger';
 import { ipcMain } from 'electron';
 
+import {
+  initializeClaudeConfigHandlers,
+  registerClaudeConfigHandlers,
+  removeClaudeConfigHandlers,
+} from './claudeConfig';
 import { initializeConfigHandlers, registerConfigHandlers, removeConfigHandlers } from './config';
 import {
   initializeContextHandlers,
@@ -82,6 +87,7 @@ export function initializeIpcHandlers(
   initializeConfigHandlers({
     onClaudeRootPathUpdated: contextCallbacks.onClaudeRootPathUpdated,
   });
+  initializeClaudeConfigHandlers();
 
   // Register all handlers
   registerProjectHandlers(ipcMain);
@@ -96,6 +102,7 @@ export function initializeIpcHandlers(
   registerSshHandlers(ipcMain);
   registerContextHandlers(ipcMain);
   registerWindowHandlers(ipcMain);
+  registerClaudeConfigHandlers(ipcMain);
 
   logger.info('All handlers registered');
 }
@@ -117,6 +124,7 @@ export function removeIpcHandlers(): void {
   removeSshHandlers(ipcMain);
   removeContextHandlers(ipcMain);
   removeWindowHandlers(ipcMain);
+  removeClaudeConfigHandlers(ipcMain);
 
   logger.info('All handlers removed');
 }

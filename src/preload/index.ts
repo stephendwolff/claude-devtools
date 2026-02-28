@@ -3,6 +3,13 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 import {
   APP_RELAUNCH,
+  CLAUDE_CONFIG_GET_GLOBAL,
+  CLAUDE_CONFIG_GET_PROJECT,
+  CLAUDE_CONFIG_GET_VERSION,
+  CLAUDE_CONFIG_HAS_SETTINGS,
+  CLAUDE_CONFIG_UPDATE_GLOBAL,
+  CLAUDE_CONFIG_UPDATE_PROJECT,
+  CLAUDE_CONFIG_VALIDATE,
   CONTEXT_CHANGED,
   CONTEXT_GET_ACTIVE,
   CONTEXT_LIST,
@@ -57,8 +64,12 @@ import {
 
 import type {
   AppConfig,
+  ClaudeConfigValidationResult,
+  ClaudeGlobalConfig,
+  ClaudeProjectConfig,
   ClaudeRootFolderSelection,
   ClaudeRootInfo,
+  ClaudeVersionInfo,
   ContextInfo,
   ElectronAPI,
   HttpServerStatus,
@@ -171,8 +182,7 @@ const electronAPI: ElectronAPI = {
     ipcRenderer.invoke('read-mentioned-file', absolutePath, projectRoot, maxTokens),
 
   // Agent config reading
-  readAgentConfigs: (projectRoot: string) =>
-    ipcRenderer.invoke('read-agent-configs', projectRoot),
+  readAgentConfigs: (projectRoot: string) => ipcRenderer.invoke('read-agent-configs', projectRoot),
 
   // Notifications API
   notifications: {
@@ -315,6 +325,46 @@ const electronAPI: ElectronAPI = {
     unhideSessions: async (projectId: string, sessionIds: string[]): Promise<void> => {
       return invokeIpcWithResult<void>(CONFIG_UNHIDE_SESSIONS, projectId, sessionIds);
     },
+  },
+
+  // Claude Config API (Claude Code's own settings)
+  claudeConfig: {
+    getVersion: (): Promise<ClaudeVersionInfo | null> =>
+      invokeIpcWithResult<ClaudeVersionInfo | null>(CLAUDE_CONFIG_GET_VERSION),
+    getGlobal: (): Promise<ClaudeGlobalConfig> =>
+      invokeIpcWithResult<ClaudeGlobalConfig>(CLAUDE_CONFIG_GET_GLOBAL),
+    getProject: (projectPath: string): Promise<ClaudeProjectConfig | null> =>
+      invokeIpcWithResult<ClaudeProjectConfig | null>(CLAUDE_CONFIG_GET_PROJECT, projectPath),
+    updateGlobal: (
+      level: 'user' | 'local',
+      keyPath: string[],
+      value: unknown
+    ): Promise<ClaudeGlobalConfig> =>
+      invokeIpcWithResult<ClaudeGlobalConfig>(CLAUDE_CONFIG_UPDATE_GLOBAL, level, keyPath, value),
+    updateProject: (
+      projectPath: string,
+      keyPath: string[],
+      value: unknown
+    ): Promise<ClaudeProjectConfig | null> =>
+      invokeIpcWithResult<ClaudeProjectConfig | null>(
+        CLAUDE_CONFIG_UPDATE_PROJECT,
+        projectPath,
+        keyPath,
+        value
+      ),
+    validate: (
+      data: Record<string, unknown>,
+      level: string,
+      sourcePath: string
+    ): Promise<ClaudeConfigValidationResult[]> =>
+      invokeIpcWithResult<ClaudeConfigValidationResult[]>(
+        CLAUDE_CONFIG_VALIDATE,
+        data,
+        level,
+        sourcePath
+      ),
+    hasSettings: (projectPaths: string[]): Promise<Record<string, boolean>> =>
+      invokeIpcWithResult<Record<string, boolean>>(CLAUDE_CONFIG_HAS_SETTINGS, projectPaths),
   },
 
   // Deep link navigation
