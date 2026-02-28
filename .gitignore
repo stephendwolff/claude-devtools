@@ -47,3 +47,4 @@ temp/
 
 eslint-fix/
 remotion/*
+.worktrees/
