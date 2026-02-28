@@ -32,8 +32,10 @@ export interface ClaudeConfigSlice {
   claudeConfigLoading: boolean;
   claudeConfigError: string | null;
   projectHasSettings: Record<string, boolean>;
+  selectedClaudeProjectPath: string | null;
 
   // Actions
+  selectClaudeProject: (path: string | null) => void;
   fetchClaudeVersion: () => Promise<void>;
   fetchClaudeGlobalConfig: () => Promise<void>;
   fetchClaudeProjectConfig: (projectPath: string) => Promise<void>;
@@ -77,6 +79,12 @@ export const createClaudeConfigSlice: StateCreator<AppState, [], [], ClaudeConfi
   claudeConfigLoading: false,
   claudeConfigError: null,
   projectHasSettings: {},
+  selectedClaudeProjectPath: null,
+
+  // Select a project for config viewing (null = global view)
+  selectClaudeProject: (path: string | null) => {
+    set({ selectedClaudeProjectPath: path });
+  },
 
   // Fetch Claude Code version info
   fetchClaudeVersion: async () => {

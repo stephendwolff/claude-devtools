@@ -36,6 +36,7 @@ describe('claudeConfigSlice', () => {
       claudeConfigLoading: false,
       claudeConfigError: null,
       projectHasSettings: {},
+      selectedClaudeProjectPath: null,
     });
   });
 
@@ -380,6 +381,23 @@ describe('claudeConfigSlice', () => {
 
       expect(useStore.getState().claudeConfigError).toBe('move failed');
       vi.mocked(console.error).mockClear();
+    });
+  });
+
+  describe('selectClaudeProject', () => {
+    it('sets selectedClaudeProjectPath', () => {
+      expect(useStore.getState().selectedClaudeProjectPath).toBeNull();
+
+      useStore.getState().selectClaudeProject('/my/project');
+
+      expect(useStore.getState().selectedClaudeProjectPath).toBe('/my/project');
+    });
+
+    it('clears selectedClaudeProjectPath with null', () => {
+      useStore.getState().selectClaudeProject('/my/project');
+      useStore.getState().selectClaudeProject(null);
+
+      expect(useStore.getState().selectedClaudeProjectPath).toBeNull();
     });
   });
 });
