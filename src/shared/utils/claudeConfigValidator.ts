@@ -41,7 +41,9 @@ export function validateClaudeConfig(
       results.push({
         level: 'warning',
         key: dep.key,
-        message: `Deprecated since ${dep.deprecatedIn}${dep.replacedBy ? `. Use "${dep.replacedBy}" instead` : ''}`,
+        message: dep.replacedBy
+          ? `Deprecated since ${dep.deprecatedIn}. Use "${dep.replacedBy}" instead`
+          : `Deprecated since ${dep.deprecatedIn}`,
         category: 'deprecated',
         fix: dep.replacedBy ? { action: 'rename', target: dep.replacedBy } : { action: 'remove' },
         sourceLevel: level,

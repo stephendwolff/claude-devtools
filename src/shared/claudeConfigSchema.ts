@@ -250,7 +250,8 @@ export function validateSettingValue(key: string, value: unknown): string | null
       break;
     case 'enum':
       if (!def.enumValues?.includes(value as string)) {
-        return `Expected one of: ${def.enumValues?.join(', ')}. Got: "${String(value)}"`;
+        const options = def.enumValues?.join(', ') ?? '';
+        return `Expected one of: ${options}. Got: "${String(value)}"`;
       }
       break;
     case 'string[]':

@@ -11,15 +11,6 @@
  * - claude-config:has-settings: Batch check project settings existence
  */
 
-import {
-  CLAUDE_CONFIG_GET_GLOBAL,
-  CLAUDE_CONFIG_GET_PROJECT,
-  CLAUDE_CONFIG_GET_VERSION,
-  CLAUDE_CONFIG_HAS_SETTINGS,
-  CLAUDE_CONFIG_UPDATE_GLOBAL,
-  CLAUDE_CONFIG_UPDATE_PROJECT,
-  CLAUDE_CONFIG_VALIDATE,
-} from '@preload/constants/ipcChannels';
 import { validateClaudeConfig } from '@shared/utils/claudeConfigValidator';
 import { createLogger } from '@shared/utils/logger';
 
@@ -37,7 +28,7 @@ export function initializeClaudeConfigHandlers(): void {
 }
 
 export function registerClaudeConfigHandlers(ipc: IpcMain): void {
-  ipc.handle(CLAUDE_CONFIG_GET_VERSION, () => {
+  ipc.handle('claude-config:get-version', () => {
     try {
       return { success: true, data: manager.getVersion() };
     } catch (error) {
@@ -46,7 +37,7 @@ export function registerClaudeConfigHandlers(ipc: IpcMain): void {
     }
   });
 
-  ipc.handle(CLAUDE_CONFIG_GET_GLOBAL, () => {
+  ipc.handle('claude-config:get-global', () => {
     try {
       return { success: true, data: manager.getGlobalConfig() };
     } catch (error) {
@@ -55,7 +46,7 @@ export function registerClaudeConfigHandlers(ipc: IpcMain): void {
     }
   });
 
-  ipc.handle(CLAUDE_CONFIG_GET_PROJECT, (_event, projectPath: string) => {
+  ipc.handle('claude-config:get-project', (_event, projectPath: string) => {
     try {
       return { success: true, data: manager.getProjectConfig(projectPath) };
     } catch (error) {
@@ -65,7 +56,7 @@ export function registerClaudeConfigHandlers(ipc: IpcMain): void {
   });
 
   ipc.handle(
-    CLAUDE_CONFIG_UPDATE_GLOBAL,
+    'claude-config:update-global',
     (_event, level: 'user' | 'local', keyPath: string[], value: unknown) => {
       try {
         return { success: true, data: manager.updateGlobalConfig(level, keyPath, value) };
@@ -77,7 +68,7 @@ export function registerClaudeConfigHandlers(ipc: IpcMain): void {
   );
 
   ipc.handle(
-    CLAUDE_CONFIG_UPDATE_PROJECT,
+    'claude-config:update-project',
     (_event, projectPath: string, keyPath: string[], value: unknown) => {
       try {
         return { success: true, data: manager.updateProjectConfig(projectPath, keyPath, value) };
@@ -89,7 +80,7 @@ export function registerClaudeConfigHandlers(ipc: IpcMain): void {
   );
 
   ipc.handle(
-    CLAUDE_CONFIG_VALIDATE,
+    'claude-config:validate',
     (_event, data: Record<string, unknown>, level: string, sourcePath: string) => {
       try {
         const results = validateClaudeConfig(data, level as ClaudeConfigLevel, sourcePath);
@@ -101,7 +92,7 @@ export function registerClaudeConfigHandlers(ipc: IpcMain): void {
     }
   );
 
-  ipc.handle(CLAUDE_CONFIG_HAS_SETTINGS, (_event, projectPaths: string[]) => {
+  ipc.handle('claude-config:has-settings', (_event, projectPaths: string[]) => {
     try {
       return { success: true, data: manager.hasProjectSettings(projectPaths) };
     } catch (error) {
@@ -114,12 +105,12 @@ export function registerClaudeConfigHandlers(ipc: IpcMain): void {
 }
 
 export function removeClaudeConfigHandlers(ipc: IpcMain): void {
-  ipc.removeHandler(CLAUDE_CONFIG_GET_VERSION);
-  ipc.removeHandler(CLAUDE_CONFIG_GET_GLOBAL);
-  ipc.removeHandler(CLAUDE_CONFIG_GET_PROJECT);
-  ipc.removeHandler(CLAUDE_CONFIG_UPDATE_GLOBAL);
-  ipc.removeHandler(CLAUDE_CONFIG_UPDATE_PROJECT);
-  ipc.removeHandler(CLAUDE_CONFIG_VALIDATE);
-  ipc.removeHandler(CLAUDE_CONFIG_HAS_SETTINGS);
+  ipc.removeHandler('claude-config:get-version');
+  ipc.removeHandler('claude-config:get-global');
+  ipc.removeHandler('claude-config:get-project');
+  ipc.removeHandler('claude-config:update-global');
+  ipc.removeHandler('claude-config:update-project');
+  ipc.removeHandler('claude-config:validate');
+  ipc.removeHandler('claude-config:has-settings');
   logger.info('Claude config handlers removed');
 }

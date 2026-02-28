@@ -31,6 +31,7 @@ export class ClaudeConfigManager {
     if (this.versionCache !== undefined) return this.versionCache;
 
     try {
+      // eslint-disable-next-line sonarjs/no-os-command-from-path -- detecting if claude CLI is installed
       const output = childProcess.execSync('claude --version', {
         timeout: 5000,
         encoding: 'utf-8',
