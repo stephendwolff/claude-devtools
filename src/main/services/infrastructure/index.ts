@@ -13,9 +13,11 @@
  * - SshConnectionManager: SSH connection lifecycle
  * - ServiceContext: Service bundle for a single workspace context
  * - ServiceContextRegistry: Registry coordinator for all contexts
+ * - ClaudeConfigManager: Claude Code's own settings management
  * - HttpServer: Fastify-based HTTP server for API and static file serving
  */
 
+export * from './ClaudeConfigManager';
 export * from './ConfigManager';
 export * from './DataCache';
 export type * from './FileSystemProvider';

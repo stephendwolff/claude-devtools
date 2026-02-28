@@ -1,0 +1,150 @@
+import * as childProcess from 'child_process';
+import * as fs from 'fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Mock logger before importing the module under test
+vi.mock('@shared/utils/logger', () => ({
+  createLogger: () => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  }),
+}));
+
+// Mock fs, child_process, os using importActual to preserve defaults
+vi.mock('fs', async () => {
+  const actual = await vi.importActual<typeof import('fs')>('fs');
+  return {
+    ...actual,
+    existsSync: vi.fn(),
+    readFileSync: vi.fn(),
+    writeFileSync: vi.fn(),
+    mkdirSync: vi.fn(),
+  };
+});
+vi.mock('child_process', async () => {
+  const actual = await vi.importActual<typeof import('child_process')>('child_process');
+  return {
+    ...actual,
+    execSync: vi.fn(),
+  };
+});
+vi.mock('os', async () => {
+  const actual = await vi.importActual<typeof import('os')>('os');
+  return {
+    ...actual,
+    homedir: vi.fn(() => '/mock-home'),
+  };
+});
+
+import { ClaudeConfigManager } from '@main/services/infrastructure/ClaudeConfigManager';
+
+describe('ClaudeConfigManager', () => {
+  let manager: ClaudeConfigManager;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    manager = new ClaudeConfigManager();
+  });
+
+  describe('getVersion', () => {
+    it('returns version when claude is on PATH', () => {
+      vi.mocked(childProcess.execSync).mockReturnValue(Buffer.from('1.0.34\n'));
+      const result = manager.getVersion();
+      expect(result).toEqual({ version: '1.0.34', path: 'claude' });
+    });
+
+    it('returns null when claude is not found', () => {
+      vi.mocked(childProcess.execSync).mockImplementation(() => {
+        throw new Error('command not found');
+      });
+      const result = manager.getVersion();
+      expect(result).toBeNull();
+    });
+
+    it('caches version result', () => {
+      vi.mocked(childProcess.execSync).mockReturnValue(Buffer.from('1.0.34\n'));
+      manager.getVersion();
+      manager.getVersion();
+      expect(childProcess.execSync).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('getGlobalConfig', () => {
+    it('reads user and local settings files', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync).mockReturnValue(
+        JSON.stringify({ permissions: { defaultMode: 'default' } })
+      );
+
+      const config = manager.getGlobalConfig();
+      expect(config.user.exists).toBe(true);
+      expect(config.user.data).toHaveProperty('permissions');
+    });
+
+    it('handles missing files gracefully', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(false);
+
+      const config = manager.getGlobalConfig();
+      expect(config.user.exists).toBe(false);
+      expect(config.user.data).toEqual({});
+    });
+  });
+
+  describe('getProjectConfig', () => {
+    it('reads project settings file', () => {
+      vi.mocked(fs.existsSync).mockImplementation((p) =>
+        String(p).includes('.claude/settings.json')
+      );
+      vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ hooks: { PreToolUse: [] } }));
+
+      const config = manager.getProjectConfig('/some/project');
+      expect(config).not.toBeNull();
+      expect(config!.project.data).toHaveProperty('hooks');
+    });
+
+    it('returns null when project has no settings', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(false);
+
+      const config = manager.getProjectConfig('/some/project');
+      expect(config).toBeNull();
+    });
+  });
+
+  describe('updateGlobalConfig', () => {
+    it('writes to user settings file', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync).mockReturnValue(
+        JSON.stringify({ permissions: { defaultMode: 'default' } })
+      );
+
+      manager.updateGlobalConfig('user', ['permissions', 'defaultMode'], 'plan');
+
+      expect(fs.writeFileSync).toHaveBeenCalled();
+      const written = JSON.parse(vi.mocked(fs.writeFileSync).mock.calls[0][1] as string);
+      expect(written.permissions.defaultMode).toBe('plan');
+    });
+
+    it('writes to local settings file', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(false);
+
+      manager.updateGlobalConfig('local', ['model'], 'claude-opus-4-6');
+
+      expect(fs.writeFileSync).toHaveBeenCalled();
+      const written = JSON.parse(vi.mocked(fs.writeFileSync).mock.calls[0][1] as string);
+      expect(written.model).toBe('claude-opus-4-6');
+    });
+  });
+
+  describe('hasProjectSettings', () => {
+    it('batch checks project settings existence', () => {
+      vi.mocked(fs.existsSync).mockImplementation(
+        (p) => String(p) === '/proj-a/.claude/settings.json'
+      );
+
+      const result = manager.hasProjectSettings(['/proj-a', '/proj-b']);
+      expect(result).toEqual({ '/proj-a': true, '/proj-b': false });
+    });
+  });
+});

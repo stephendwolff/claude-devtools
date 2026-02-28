@@ -1,0 +1,222 @@
+import { createLogger } from '@shared/utils/logger';
+import * as childProcess from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+import type {
+  ClaudeConfigLevel,
+  ClaudeGlobalConfig,
+  ClaudeProjectConfig,
+  ClaudeSettingsFile,
+  ClaudeVersionInfo,
+  ResolvedSetting,
+} from '@shared/types/claudeConfig';
+
+const logger = createLogger('ClaudeConfigManager');
+
+/**
+ * Manages reading/writing Claude Code's own settings files.
+ * Separate from the app's ConfigManager which handles claude-devtools config.
+ */
+export class ClaudeConfigManager {
+  private versionCache: ClaudeVersionInfo | null | undefined = undefined;
+
+  private get claudeDir(): string {
+    return path.join(os.homedir(), '.claude');
+  }
+
+  /** Detect Claude Code version by running `claude --version` */
+  getVersion(): ClaudeVersionInfo | null {
+    if (this.versionCache !== undefined) return this.versionCache;
+
+    try {
+      const output = childProcess.execSync('claude --version', {
+        timeout: 5000,
+        encoding: 'utf-8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      const version = String(output).trim();
+      this.versionCache = { version, path: 'claude' };
+    } catch {
+      logger.warn('Claude Code not found on PATH');
+      this.versionCache = null;
+    }
+
+    return this.versionCache;
+  }
+
+  /** Clear cached version (for re-detection) */
+  clearVersionCache(): void {
+    this.versionCache = undefined;
+  }
+
+  /** Read global config: user + local + managed settings */
+  getGlobalConfig(): ClaudeGlobalConfig {
+    const user = this.readSettingsFile(path.join(this.claudeDir, 'settings.json'), 'user');
+    const local = this.readSettingsFile(path.join(this.claudeDir, 'settings.local.json'), 'local');
+    const managed = this.readSettingsFile(
+      path.join(this.claudeDir, 'managed-settings.json'),
+      'managed'
+    );
+
+    // Merge: managed > local > user (higher priority overwrites)
+    const merged = { ...user.data, ...local.data, ...managed.data };
+    const resolved = this.resolveSettings([user, local, managed]);
+
+    return { user, local, managed, merged, resolved };
+  }
+
+  /** Read project-level settings, returns null if no settings file exists */
+  getProjectConfig(projectPath: string): ClaudeProjectConfig | null {
+    const settingsPath = path.join(projectPath, '.claude', 'settings.json');
+    if (!fs.existsSync(settingsPath)) return null;
+
+    const project = this.readSettingsFile(settingsPath, 'project');
+    const inherited = this.getGlobalConfig();
+
+    return { project, inherited };
+  }
+
+  /** Update a setting in a global-level file (user or local) */
+  updateGlobalConfig(
+    level: 'user' | 'local',
+    keyPath: string[],
+    value: unknown
+  ): ClaudeGlobalConfig {
+    const filePath =
+      level === 'user'
+        ? path.join(this.claudeDir, 'settings.json')
+        : path.join(this.claudeDir, 'settings.local.json');
+
+    this.writeSettingToFile(filePath, keyPath, value);
+    return this.getGlobalConfig();
+  }
+
+  /** Update a setting in a project settings file */
+  updateProjectConfig(
+    projectPath: string,
+    keyPath: string[],
+    value: unknown
+  ): ClaudeProjectConfig | null {
+    const filePath = path.join(projectPath, '.claude', 'settings.json');
+    this.writeSettingToFile(filePath, keyPath, value);
+    return this.getProjectConfig(projectPath);
+  }
+
+  /** Batch check which projects have .claude/settings.json */
+  hasProjectSettings(projectPaths: string[]): Record<string, boolean> {
+    const result: Record<string, boolean> = {};
+    for (const p of projectPaths) {
+      result[p] = fs.existsSync(path.join(p, '.claude', 'settings.json'));
+    }
+    return result;
+  }
+
+  // ── Private helpers ─────────────────────────────────────────────────
+
+  private readSettingsFile(filePath: string, level: ClaudeConfigLevel): ClaudeSettingsFile {
+    const exists = fs.existsSync(filePath);
+    let data: Record<string, unknown> = {};
+
+    if (exists) {
+      try {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        data = JSON.parse(raw) as Record<string, unknown>;
+      } catch (e) {
+        logger.error(`Failed to parse ${filePath}:`, e);
+      }
+    }
+
+    return { level, path: filePath, data, exists };
+  }
+
+  private writeSettingToFile(filePath: string, keyPath: string[], value: unknown): void {
+    // Read existing or start fresh
+    let data: Record<string, unknown> = {};
+    if (fs.existsSync(filePath)) {
+      try {
+        data = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
+      } catch {
+        data = {};
+      }
+    }
+
+    // Navigate to parent and set value
+    let current: Record<string, unknown> = data;
+    for (let i = 0; i < keyPath.length - 1; i++) {
+      const key = keyPath[i];
+      if (typeof current[key] !== 'object' || current[key] === null) {
+        current[key] = {};
+      }
+      current = current[key] as Record<string, unknown>;
+    }
+    current[keyPath[keyPath.length - 1]] = value;
+
+    // Ensure directory exists and write
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf-8');
+  }
+
+  /** Build resolved settings showing each key's source level */
+  private resolveSettings(files: ClaudeSettingsFile[]): ResolvedSetting[] {
+    const allKeys = new Set<string>();
+    for (const file of files) {
+      this.collectKeys(file.data, '', allKeys);
+    }
+
+    const resolved: ResolvedSetting[] = [];
+    // Process in priority order: managed > local > user
+    const priorityOrder: ClaudeConfigLevel[] = ['managed', 'local', 'user'];
+    const fileByLevel = new Map(files.map((f) => [f.level, f]));
+
+    for (const key of allKeys) {
+      let winningLevel: ClaudeConfigLevel = 'default';
+      let winningValue: unknown = undefined;
+      const overrides: { level: ClaudeConfigLevel; value: unknown }[] = [];
+
+      for (const level of priorityOrder) {
+        const file = fileByLevel.get(level);
+        if (!file) continue;
+        const val = this.getNestedValue(file.data, key);
+        if (val !== undefined) {
+          if (winningValue === undefined) {
+            winningValue = val;
+            winningLevel = level;
+          } else {
+            overrides.push({ level, value: val });
+          }
+        }
+      }
+
+      if (winningValue !== undefined) {
+        resolved.push({ key, value: winningValue, level: winningLevel, overrides });
+      }
+    }
+
+    return resolved;
+  }
+
+  private collectKeys(obj: Record<string, unknown>, prefix: string, keys: Set<string>): void {
+    for (const [k, v] of Object.entries(obj)) {
+      const fullKey = prefix ? `${prefix}.${k}` : k;
+      keys.add(fullKey);
+      // Don't recurse into arrays or deeply nested objects that are values
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        this.collectKeys(v as Record<string, unknown>, fullKey, keys);
+      }
+    }
+  }
+
+  private getNestedValue(obj: Record<string, unknown>, dotPath: string): unknown {
+    const parts = dotPath.split('.');
+    let current: unknown = obj;
+    for (const part of parts) {
+      if (current === null || current === undefined || typeof current !== 'object') {
+        return undefined;
+      }
+      current = (current as Record<string, unknown>)[part];
+    }
+    return current;
+  }
+}
