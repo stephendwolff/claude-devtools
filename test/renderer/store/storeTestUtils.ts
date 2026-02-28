@@ -4,6 +4,7 @@
 
 import { create } from 'zustand';
 
+import { createClaudeConfigSlice } from '../../../src/renderer/store/slices/claudeConfigSlice';
 import { createConfigSlice } from '../../../src/renderer/store/slices/configSlice';
 import { createConversationSlice } from '../../../src/renderer/store/slices/conversationSlice';
 import { createNotificationSlice } from '../../../src/renderer/store/slices/notificationSlice';
@@ -37,6 +38,7 @@ export function createTestStore() {
     ...createUISlice(...args),
     ...createNotificationSlice(...args),
     ...createConfigSlice(...args),
+    ...createClaudeConfigSlice(...args),
   }));
 }
 
