@@ -197,4 +197,59 @@ describe('ClaudeConfigManager', () => {
       expect(result).toHaveProperty('merged');
     });
   });
+
+  describe('moveSetting', () => {
+    it('copies a setting from user to local', () => {
+      // First call (user file) returns the setting; second call (local file) returns empty
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync)
+        .mockReturnValueOnce(JSON.stringify({ model: 'claude-opus-4-6' })) // read source (user)
+        .mockReturnValueOnce(JSON.stringify({})) // read target (local) for write
+        .mockReturnValue(JSON.stringify({})); // subsequent reads for getGlobalConfig
+
+      manager.moveSetting('user', 'local', ['model'], false);
+
+      // Should have written to local file
+      expect(fs.writeFileSync).toHaveBeenCalled();
+      const writeCalls = vi.mocked(fs.writeFileSync).mock.calls;
+      const lastWrite = JSON.parse(writeCalls[writeCalls.length - 1][1] as string);
+      expect(lastWrite.model).toBe('claude-opus-4-6');
+    });
+
+    it('moves a setting (copy + remove) when removeFromSource is true', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync)
+        .mockReturnValueOnce(JSON.stringify({ model: 'opus', effortLevel: 'high' })) // read source
+        .mockReturnValueOnce(JSON.stringify({})) // read target for write
+        .mockReturnValueOnce(JSON.stringify({ model: 'opus', effortLevel: 'high' })) // read source for remove
+        .mockReturnValue(JSON.stringify({})); // subsequent reads
+
+      manager.moveSetting('user', 'local', ['model'], true);
+
+      // Should have written twice: once to target, once to source (remove)
+      expect(fs.writeFileSync).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns refreshed global config', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ model: 'opus' }));
+
+      const result = manager.moveSetting('user', 'local', ['model'], false);
+
+      expect(result).toHaveProperty('user');
+      expect(result).toHaveProperty('local');
+      expect(result).toHaveProperty('merged');
+    });
+
+    it('handles missing source value gracefully', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({}));
+
+      const result = manager.moveSetting('user', 'local', ['nonexistent'], false);
+
+      // Should not write anything — source key doesn't exist
+      expect(fs.writeFileSync).not.toHaveBeenCalled();
+      expect(result).toHaveProperty('merged');
+    });
+  });
 });

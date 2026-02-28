@@ -120,38 +120,89 @@ export class ClaudeConfigManager {
       return this.getGlobalConfig();
     }
 
-    const filePath =
-      level === 'user'
-        ? path.join(this.claudeDir, 'settings.json')
-        : path.join(this.claudeDir, 'settings.local.json');
-
-    if (!fs.existsSync(filePath)) {
+    const filePath = this.getFilePathForLevel(level);
+    if (!filePath || !fs.existsSync(filePath)) {
       return this.getGlobalConfig();
     }
+    this.removeKeyFromFile(filePath, keyPath);
+    return this.getGlobalConfig();
+  }
+
+  /** Copy a setting from one level to another, optionally removing from source. */
+  moveSetting(
+    sourceLevel: ClaudeConfigLevel,
+    targetLevel: 'user' | 'local',
+    keyPath: string[],
+    removeFromSource: boolean
+  ): ClaudeGlobalConfig {
+    // Read the source value
+    const sourceFile = this.getFilePathForLevel(sourceLevel);
+    if (!sourceFile || !fs.existsSync(sourceFile)) {
+      return this.getGlobalConfig();
+    }
+
+    let sourceData: Record<string, unknown> = {};
+    try {
+      sourceData = JSON.parse(fs.readFileSync(sourceFile, 'utf-8')) as Record<string, unknown>;
+    } catch {
+      return this.getGlobalConfig();
+    }
+
+    const value = this.getNestedValue(sourceData, keyPath.join('.'));
+    if (value === undefined) {
+      return this.getGlobalConfig();
+    }
+
+    // Write to target
+    const targetFile = this.getFilePathForLevel(targetLevel);
+    if (!targetFile) {
+      return this.getGlobalConfig();
+    }
+    this.writeSettingToFile(targetFile, keyPath, value);
+
+    // Optionally remove from source (only user/local)
+    if (removeFromSource && (sourceLevel === 'user' || sourceLevel === 'local')) {
+      this.removeKeyFromFile(sourceFile, keyPath);
+    }
+
+    return this.getGlobalConfig();
+  }
+
+  // ── Private helpers ─────────────────────────────────────────────────
+
+  private getFilePathForLevel(level: ClaudeConfigLevel): string | null {
+    switch (level) {
+      case 'user':
+        return path.join(this.claudeDir, 'settings.json');
+      case 'local':
+        return path.join(this.claudeDir, 'settings.local.json');
+      case 'managed':
+        return path.join(this.claudeDir, 'managed-settings.json');
+      default:
+        return null;
+    }
+  }
+
+  private removeKeyFromFile(filePath: string, keyPath: string[]): void {
+    if (keyPath.length === 0 || !fs.existsSync(filePath)) return;
 
     let data: Record<string, unknown> = {};
     try {
       data = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
     } catch {
-      return this.getGlobalConfig();
+      return;
     }
 
-    // Navigate to parent and delete the key
     let current: Record<string, unknown> = data;
     for (let i = 0; i < keyPath.length - 1; i++) {
       const key = keyPath[i];
-      if (typeof current[key] !== 'object' || current[key] === null) {
-        return this.getGlobalConfig(); // path doesn't exist, nothing to remove
-      }
+      if (typeof current[key] !== 'object' || current[key] === null) return;
       current = current[key] as Record<string, unknown>;
     }
     delete current[keyPath[keyPath.length - 1]];
 
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf-8');
-    return this.getGlobalConfig();
   }
-
-  // ── Private helpers ─────────────────────────────────────────────────
 
   private readSettingsFile(filePath: string, level: ClaudeConfigLevel): ClaudeSettingsFile {
     const exists = fs.existsSync(filePath);
