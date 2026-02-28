@@ -76,7 +76,11 @@ const CommandSearch = ({ value, onChange }: Readonly<CommandSearchProps>): React
         <button
           onClick={() => openCommandPalette()}
           className="flex shrink-0 items-center gap-1 transition-opacity hover:opacity-80"
-          title={selectedProjectId ? `Search in sessions (${formatShortcut('K')})` : `Search projects (${formatShortcut('K')})`}
+          title={
+            selectedProjectId
+              ? `Search in sessions (${formatShortcut('K')})`
+              : `Search projects (${formatShortcut('K')})`
+          }
         >
           <kbd className="flex h-5 items-center justify-center rounded border border-border bg-surface-overlay px-1.5 text-[10px] font-medium text-text-muted">
             <Command className="size-2.5" />
@@ -98,6 +102,8 @@ interface RepositoryCardProps {
   repo: RepositoryGroup;
   onClick: () => void;
   isHighlighted?: boolean;
+  hasSettings?: boolean;
+  onSettingsClick?: () => void;
 }
 
 /**
@@ -141,6 +147,8 @@ const RepositoryCard = ({
   repo,
   onClick,
   isHighlighted,
+  hasSettings,
+  onSettingsClick,
 }: Readonly<RepositoryCardProps>): React.JSX.Element => {
   const lastActivity = repo.mostRecentSession
     ? formatDistanceToNow(new Date(repo.mostRecentSession), { addSuffix: true })
@@ -162,6 +170,29 @@ const RepositoryCard = ({
           : 'bg-surface/50 border-border hover:border-border-emphasis hover:bg-surface-raised'
       } `}
     >
+      {/* Settings badge — shown when project has .claude/settings.json */}
+      {hasSettings && onSettingsClick && (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSettingsClick();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.stopPropagation();
+              e.preventDefault();
+              onSettingsClick();
+            }
+          }}
+          className="absolute right-3 top-3 flex size-6 items-center justify-center rounded-sm border border-border bg-surface-overlay text-text-muted opacity-0 transition-all duration-200 hover:border-border-emphasis hover:text-text-secondary group-hover:opacity-100"
+          title="Open project settings"
+        >
+          <Settings className="size-3" />
+        </div>
+      )}
+
       {/* Icon with subtle border */}
       <div className="mb-3 flex size-8 items-center justify-center rounded-sm border border-border bg-surface-overlay transition-colors duration-300 group-hover:border-border-emphasis">
         <FolderGit2 className="size-4 text-text-secondary transition-colors group-hover:text-text" />
@@ -181,6 +212,12 @@ const RepositoryCard = ({
           <span className="inline-flex items-center gap-1 text-[10px] text-text-secondary">
             <GitBranch className="size-3" />
             {worktreeCount} worktrees
+          </span>
+        )}
+        {hasSettings && (
+          <span className="inline-flex items-center gap-1 text-[10px] text-text-secondary">
+            <Settings className="size-3" />
+            Config
           </span>
         )}
         <span className="text-[10px] text-text-secondary">{repo.totalSessions} sessions</span>
@@ -261,21 +298,44 @@ const ProjectsGrid = ({
   searchQuery,
   maxProjects = 12,
 }: Readonly<ProjectsGridProps>): React.JSX.Element => {
-  const { repositoryGroups, repositoryGroupsLoading, fetchRepositoryGroups, selectRepository } =
-    useStore(
-      useShallow((s) => ({
-        repositoryGroups: s.repositoryGroups,
-        repositoryGroupsLoading: s.repositoryGroupsLoading,
-        fetchRepositoryGroups: s.fetchRepositoryGroups,
-        selectRepository: s.selectRepository,
-      }))
-    );
+  const {
+    repositoryGroups,
+    repositoryGroupsLoading,
+    fetchRepositoryGroups,
+    selectRepository,
+    checkProjectHasSettings,
+    projectHasSettings,
+    openSettingsTab,
+    fetchClaudeProjectConfig,
+  } = useStore(
+    useShallow((s) => ({
+      repositoryGroups: s.repositoryGroups,
+      repositoryGroupsLoading: s.repositoryGroupsLoading,
+      fetchRepositoryGroups: s.fetchRepositoryGroups,
+      selectRepository: s.selectRepository,
+      checkProjectHasSettings: s.checkProjectHasSettings,
+      projectHasSettings: s.projectHasSettings,
+      openSettingsTab: s.openSettingsTab,
+      fetchClaudeProjectConfig: s.fetchClaudeProjectConfig,
+    }))
+  );
 
   useEffect(() => {
     if (repositoryGroups.length === 0) {
       void fetchRepositoryGroups();
     }
   }, [repositoryGroups.length, fetchRepositoryGroups]);
+
+  // Check which projects have .claude/settings.json
+  useEffect(() => {
+    if (repositoryGroups.length === 0) return;
+    const paths = repositoryGroups
+      .map((repo) => repo.worktrees[0]?.path)
+      .filter((p): p is string => !!p);
+    if (paths.length > 0) {
+      void checkProjectHasSettings(paths);
+    }
+  }, [repositoryGroups, checkProjectHasSettings]);
 
   // Filter projects based on search query
   const filteredRepos = useMemo(() => {
@@ -376,14 +436,24 @@ const ProjectsGrid = ({
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
-      {filteredRepos.map((repo) => (
-        <RepositoryCard
-          key={repo.id}
-          repo={repo}
-          onClick={() => selectRepository(repo.id)}
-          isHighlighted={!!searchQuery.trim()}
-        />
-      ))}
+      {filteredRepos.map((repo) => {
+        const repoPath = repo.worktrees[0]?.path || '';
+        return (
+          <RepositoryCard
+            key={repo.id}
+            repo={repo}
+            onClick={() => selectRepository(repo.id)}
+            isHighlighted={!!searchQuery.trim()}
+            hasSettings={!!repoPath && projectHasSettings[repoPath]}
+            onSettingsClick={() => {
+              if (repoPath) {
+                openSettingsTab('claude-config');
+                void fetchClaudeProjectConfig(repoPath);
+              }
+            }}
+          />
+        );
+      })}
       {!searchQuery.trim() && <NewProjectCard />}
     </div>
   );
