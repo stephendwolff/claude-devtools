@@ -16,6 +16,8 @@ vi.mock('@renderer/api', () => ({
       updateProject: vi.fn(),
       validate: vi.fn(),
       hasSettings: vi.fn(),
+      removeSetting: vi.fn(),
+      moveSetting: vi.fn(),
     },
   },
 }));
@@ -323,6 +325,60 @@ describe('claudeConfigSlice', () => {
       // Should not throw; results stay as-is
       expect(useStore.getState().projectHasSettings).toEqual({});
       // Expected logger.error call — clear spy so afterEach check passes
+      vi.mocked(console.error).mockClear();
+    });
+  });
+
+  describe('removeClaudeSetting', () => {
+    it('calls removeSetting API and refreshes config', async () => {
+      const updatedConfig = {
+        user: { level: 'user', path: '~/.claude/settings.json', data: {}, exists: true },
+        local: { level: 'local', path: '', data: {}, exists: false },
+        managed: { level: 'managed', path: '', data: {}, exists: false },
+        merged: {},
+        resolved: [],
+      };
+      vi.mocked(api.claudeConfig.removeSetting).mockResolvedValue(updatedConfig as never);
+
+      await useStore.getState().removeClaudeSetting('user', ['model']);
+
+      expect(api.claudeConfig.removeSetting).toHaveBeenCalledWith('user', ['model']);
+      expect(useStore.getState().claudeGlobalConfig).toEqual(updatedConfig);
+    });
+
+    it('sets error state on failure', async () => {
+      vi.mocked(api.claudeConfig.removeSetting).mockRejectedValue(new Error('remove failed'));
+
+      await useStore.getState().removeClaudeSetting('user', ['model']);
+
+      expect(useStore.getState().claudeConfigError).toBe('remove failed');
+      vi.mocked(console.error).mockClear();
+    });
+  });
+
+  describe('moveClaudeSetting', () => {
+    it('calls moveSetting API with correct params', async () => {
+      const updatedConfig = {
+        user: { level: 'user', path: '~/.claude/settings.json', data: {}, exists: true },
+        local: { level: 'local', path: '', data: { model: 'opus' }, exists: true },
+        managed: { level: 'managed', path: '', data: {}, exists: false },
+        merged: { model: 'opus' },
+        resolved: [{ key: 'model', value: 'opus', level: 'local' }],
+      };
+      vi.mocked(api.claudeConfig.moveSetting).mockResolvedValue(updatedConfig as never);
+
+      await useStore.getState().moveClaudeSetting('user', 'local', ['model'], true);
+
+      expect(api.claudeConfig.moveSetting).toHaveBeenCalledWith('user', 'local', ['model'], true);
+      expect(useStore.getState().claudeGlobalConfig).toEqual(updatedConfig);
+    });
+
+    it('sets error state on failure', async () => {
+      vi.mocked(api.claudeConfig.moveSetting).mockRejectedValue(new Error('move failed'));
+
+      await useStore.getState().moveClaudeSetting('user', 'local', ['model'], false);
+
+      expect(useStore.getState().claudeConfigError).toBe('move failed');
       vi.mocked(console.error).mockClear();
     });
   });

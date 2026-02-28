@@ -53,6 +53,13 @@ export interface ClaudeConfigSlice {
     sourcePath: string
   ) => Promise<void>;
   checkProjectHasSettings: (projectPaths: string[]) => Promise<void>;
+  removeClaudeSetting: (level: 'user' | 'local', keyPath: string[]) => Promise<void>;
+  moveClaudeSetting: (
+    sourceLevel: string,
+    targetLevel: 'user' | 'local',
+    keyPath: string[],
+    removeFromSource: boolean
+  ) => Promise<void>;
 }
 
 // =============================================================================
@@ -164,6 +171,37 @@ export const createClaudeConfigSlice: StateCreator<AppState, [], [], ClaudeConfi
       }));
     } catch (error) {
       logger.error('Failed to check project settings:', error);
+    }
+  },
+
+  // Remove a setting from a global-level file
+  removeClaudeSetting: async (level, keyPath) => {
+    try {
+      const updated = await api.claudeConfig.removeSetting(level, keyPath);
+      set({ claudeGlobalConfig: updated });
+    } catch (error) {
+      logger.error('Failed to remove setting:', error);
+      set({
+        claudeConfigError: error instanceof Error ? error.message : 'Failed to remove setting',
+      });
+    }
+  },
+
+  // Move/copy a setting between layers
+  moveClaudeSetting: async (sourceLevel, targetLevel, keyPath, removeFromSource) => {
+    try {
+      const updated = await api.claudeConfig.moveSetting(
+        sourceLevel,
+        targetLevel,
+        keyPath,
+        removeFromSource
+      );
+      set({ claudeGlobalConfig: updated });
+    } catch (error) {
+      logger.error('Failed to move setting:', error);
+      set({
+        claudeConfigError: error instanceof Error ? error.message : 'Failed to move setting',
+      });
     }
   },
 });
