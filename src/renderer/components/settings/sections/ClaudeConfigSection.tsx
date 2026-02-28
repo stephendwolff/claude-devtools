@@ -288,6 +288,27 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
     );
   }
 
+  // ── Render project loading state ──────────────────────────────────────
+
+  if (selectedProjectPath && !projectConfig) {
+    return (
+      <div>
+        <button
+          onClick={() => selectClaudeProject(null)}
+          className="mb-3 flex items-center gap-1.5 text-xs transition-colors hover:opacity-80"
+          style={{ color: 'var(--color-text-muted)' }}
+        >
+          <ChevronRight className="size-3 rotate-180" />
+          Back to Global Settings
+        </button>
+        <div className="flex items-center gap-3 py-8" style={{ color: 'var(--color-text-muted)' }}>
+          <Loader2 className="size-4 animate-spin" />
+          <span className="text-sm">Loading project settings...</span>
+        </div>
+      </div>
+    );
+  }
+
   // ── Render project config view ────────────────────────────────────────
 
   if (isProjectMode) {
@@ -346,11 +367,11 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
                       sourceLevel={sourceLevel}
                       disabled={isInherited}
                       onChange={(value) => handleProjectSettingChange(def.key, value)}
-                      onCopyTo={handleCopyTo}
-                      onRemove={handleRemove}
-                      onManageLayers={() => {
-                        /* Layer management is global-only */
+                      onCopyTo={() => {
+                        /* Copy/remove/manage are global-only operations */
                       }}
+                      onRemove={() => {}}
+                      onManageLayers={() => {}}
                     />
                   </div>
                 );
