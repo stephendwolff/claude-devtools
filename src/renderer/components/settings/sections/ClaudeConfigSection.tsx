@@ -149,6 +149,13 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
     }
   }, [globalConfig, validateClaudeConfig]);
 
+  // Clear project selection when leaving the Claude Config section
+  useEffect(() => {
+    return () => {
+      selectClaudeProject(null);
+    };
+  }, [selectClaudeProject]);
+
   // Resolved settings lookup
   const resolved = useMemo(() => globalConfig?.resolved ?? [], [globalConfig]);
   const merged = useMemo(() => globalConfig?.merged ?? {}, [globalConfig]);
