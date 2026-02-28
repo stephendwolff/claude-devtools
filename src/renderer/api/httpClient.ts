@@ -508,6 +508,22 @@ export class HttpAPIClient implements ElectronAPI {
       _sourcePath: string
     ): Promise<ClaudeConfigValidationResult[]> => [],
     hasSettings: async (_projectPaths: string[]): Promise<Record<string, boolean>> => ({}),
+    removeSetting: async (
+      _level: 'user' | 'local',
+      _keyPath: string[]
+    ): Promise<ClaudeGlobalConfig> => {
+      console.warn('[HttpAPIClient] claudeConfig.removeSetting is not available in browser mode');
+      return await this.claudeConfig.getGlobal();
+    },
+    moveSetting: async (
+      _sourceLevel: string,
+      _targetLevel: 'user' | 'local',
+      _keyPath: string[],
+      _removeFromSource: boolean
+    ): Promise<ClaudeGlobalConfig> => {
+      console.warn('[HttpAPIClient] claudeConfig.moveSetting is not available in browser mode');
+      return await this.claudeConfig.getGlobal();
+    },
   };
 
   // ---------------------------------------------------------------------------

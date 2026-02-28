@@ -7,6 +7,8 @@ import {
   CLAUDE_CONFIG_GET_PROJECT,
   CLAUDE_CONFIG_GET_VERSION,
   CLAUDE_CONFIG_HAS_SETTINGS,
+  CLAUDE_CONFIG_MOVE_SETTING,
+  CLAUDE_CONFIG_REMOVE_SETTING,
   CLAUDE_CONFIG_UPDATE_GLOBAL,
   CLAUDE_CONFIG_UPDATE_PROJECT,
   CLAUDE_CONFIG_VALIDATE,
@@ -365,6 +367,21 @@ const electronAPI: ElectronAPI = {
       ),
     hasSettings: (projectPaths: string[]): Promise<Record<string, boolean>> =>
       invokeIpcWithResult<Record<string, boolean>>(CLAUDE_CONFIG_HAS_SETTINGS, projectPaths),
+    removeSetting: (level: 'user' | 'local', keyPath: string[]): Promise<ClaudeGlobalConfig> =>
+      invokeIpcWithResult<ClaudeGlobalConfig>(CLAUDE_CONFIG_REMOVE_SETTING, level, keyPath),
+    moveSetting: (
+      sourceLevel: string,
+      targetLevel: 'user' | 'local',
+      keyPath: string[],
+      removeFromSource: boolean
+    ): Promise<ClaudeGlobalConfig> =>
+      invokeIpcWithResult<ClaudeGlobalConfig>(
+        CLAUDE_CONFIG_MOVE_SETTING,
+        sourceLevel,
+        targetLevel,
+        keyPath,
+        removeFromSource
+      ),
   },
 
   // Deep link navigation

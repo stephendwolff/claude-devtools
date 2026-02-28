@@ -179,6 +179,13 @@ export interface ClaudeConfigAPI {
     sourcePath: string
   ) => Promise<ClaudeConfigValidationResult[]>;
   hasSettings: (projectPaths: string[]) => Promise<Record<string, boolean>>;
+  removeSetting: (level: 'user' | 'local', keyPath: string[]) => Promise<ClaudeGlobalConfig>;
+  moveSetting: (
+    sourceLevel: string,
+    targetLevel: 'user' | 'local',
+    keyPath: string[],
+    removeFromSource: boolean
+  ) => Promise<ClaudeGlobalConfig>;
 }
 
 // =============================================================================

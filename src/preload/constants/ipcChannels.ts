@@ -199,3 +199,9 @@ export const CLAUDE_CONFIG_VALIDATE = 'claude-config:validate';
 
 /** Batch check which projects have .claude/settings.json */
 export const CLAUDE_CONFIG_HAS_SETTINGS = 'claude-config:has-settings';
+
+/** Remove a setting from a global-level file */
+export const CLAUDE_CONFIG_REMOVE_SETTING = 'claude-config:remove-setting';
+
+/** Move/copy a setting between layers */
+export const CLAUDE_CONFIG_MOVE_SETTING = 'claude-config:move-setting';

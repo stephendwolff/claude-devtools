@@ -61,6 +61,8 @@ export interface MockElectronAPI {
     updateProject: ReturnType<typeof vi.fn>;
     validate: ReturnType<typeof vi.fn>;
     hasSettings: ReturnType<typeof vi.fn>;
+    removeSetting: ReturnType<typeof vi.fn>;
+    moveSetting: ReturnType<typeof vi.fn>;
   };
   config: {
     get: ReturnType<typeof vi.fn>;
@@ -165,6 +167,30 @@ export function createMockElectronAPI(): MockElectronAPI {
       updateProject: vi.fn().mockResolvedValue(null),
       validate: vi.fn().mockResolvedValue([]),
       hasSettings: vi.fn().mockResolvedValue({}),
+      removeSetting: vi.fn().mockResolvedValue({
+        user: { level: 'user', path: '~/.claude/settings.json', data: {}, exists: false },
+        local: { level: 'local', path: '~/.claude/settings.local.json', data: {}, exists: false },
+        managed: {
+          level: 'managed',
+          path: '~/.claude/managed-settings.json',
+          data: {},
+          exists: false,
+        },
+        merged: {},
+        resolved: [],
+      }),
+      moveSetting: vi.fn().mockResolvedValue({
+        user: { level: 'user', path: '~/.claude/settings.json', data: {}, exists: false },
+        local: { level: 'local', path: '~/.claude/settings.local.json', data: {}, exists: false },
+        managed: {
+          level: 'managed',
+          path: '~/.claude/managed-settings.json',
+          data: {},
+          exists: false,
+        },
+        merged: {},
+        resolved: [],
+      }),
     },
     config: {
       get: vi.fn().mockResolvedValue({

@@ -101,6 +101,44 @@ export function registerClaudeConfigHandlers(ipc: IpcMain): void {
     }
   });
 
+  ipc.handle(
+    'claude-config:remove-setting',
+    (_event, level: 'user' | 'local', keyPath: string[]) => {
+      try {
+        return { success: true, data: manager.removeSetting(level, keyPath) };
+      } catch (error) {
+        logger.error('Failed to remove setting:', error);
+        return { success: false, error: String(error) };
+      }
+    }
+  );
+
+  ipc.handle(
+    'claude-config:move-setting',
+    (
+      _event,
+      sourceLevel: string,
+      targetLevel: 'user' | 'local',
+      keyPath: string[],
+      removeFromSource: boolean
+    ) => {
+      try {
+        return {
+          success: true,
+          data: manager.moveSetting(
+            sourceLevel as ClaudeConfigLevel,
+            targetLevel,
+            keyPath,
+            removeFromSource
+          ),
+        };
+      } catch (error) {
+        logger.error('Failed to move setting:', error);
+        return { success: false, error: String(error) };
+      }
+    }
+  );
+
   logger.info('Claude config handlers registered');
 }
 
@@ -112,5 +150,7 @@ export function removeClaudeConfigHandlers(ipc: IpcMain): void {
   ipc.removeHandler('claude-config:update-project');
   ipc.removeHandler('claude-config:validate');
   ipc.removeHandler('claude-config:has-settings');
+  ipc.removeHandler('claude-config:remove-setting');
+  ipc.removeHandler('claude-config:move-setting');
   logger.info('Claude config handlers removed');
 }
