@@ -23,6 +23,7 @@ export const SettingsView = (): React.JSX.Element | null => {
   const [activeSection, setActiveSection] = useState<SettingsSection>('general');
   const pendingSettingsSection = useStore((s) => s.pendingSettingsSection);
   const clearPendingSettingsSection = useStore((s) => s.clearPendingSettingsSection);
+  const claudeValidationResults = useStore((s) => s.claudeValidationResults);
 
   // Consume pending section during render (React-recommended pattern for adjusting state on prop change)
   const [prevPending, setPrevPending] = useState<string | null>(null);
@@ -119,7 +120,11 @@ export const SettingsView = (): React.JSX.Element | null => {
         </div>
 
         {/* Tabs */}
-        <SettingsTabs activeSection={activeSection} onSectionChange={setActiveSection} />
+        <SettingsTabs
+          activeSection={activeSection}
+          onSectionChange={setActiveSection}
+          claudeConfigWarningCount={claudeValidationResults.length}
+        />
 
         {/* Content */}
         <div className="mt-4">

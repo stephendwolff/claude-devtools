@@ -14,6 +14,7 @@ export type SettingsSection =
 interface SettingsTabsProps {
   activeSection: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
+  claudeConfigWarningCount?: number;
 }
 
 interface TabConfig {
@@ -35,6 +36,7 @@ const tabs: TabConfig[] = [
 export const SettingsTabs = ({
   activeSection,
   onSectionChange,
+  claudeConfigWarningCount,
 }: Readonly<SettingsTabsProps>): React.JSX.Element => {
   const [hoveredTab, setHoveredTab] = useState<SettingsSection | null>(null);
   const isElectron = useMemo(() => isElectronMode(), []);
@@ -72,6 +74,19 @@ export const SettingsTabs = ({
           >
             <Icon className="size-4" />
             <span>{tab.label}</span>
+            {tab.id === 'claude-config' &&
+              claudeConfigWarningCount != null &&
+              claudeConfigWarningCount > 0 && (
+                <span
+                  className="inline-flex size-4 items-center justify-center rounded-full text-[10px] font-semibold leading-none"
+                  style={{
+                    backgroundColor: 'rgba(234, 179, 8, 0.2)',
+                    color: '#eab308',
+                  }}
+                >
+                  {claudeConfigWarningCount}
+                </span>
+              )}
           </button>
         );
       })}

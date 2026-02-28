@@ -10,14 +10,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useStore } from '@renderer/store';
 import { getSettingsBySection } from '@shared/claudeConfigSchema';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Info, Loader2, XCircle } from 'lucide-react';
 
 import { SettingRow, SettingsSectionHeader, SettingsSelect, SettingsToggle } from '../components';
 import { KeyValueEditor } from '../components/KeyValueEditor';
 import { SourceBadge } from '../components/SourceBadge';
 import { StringListEditor } from '../components/StringListEditor';
 
-import type { ClaudeConfigLevel, ClaudeSettingDefinition } from '@shared/types/claudeConfig';
+import type {
+  ClaudeConfigLevel,
+  ClaudeConfigValidationResult,
+  ClaudeSettingDefinition,
+} from '@shared/types/claudeConfig';
 
 // ── Section configuration ─────────────────────────────────────────────────────
 
@@ -99,6 +103,8 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
   const fetchVersion = useStore((s) => s.fetchClaudeVersion);
   const fetchGlobal = useStore((s) => s.fetchClaudeGlobalConfig);
   const updateGlobalSetting = useStore((s) => s.updateClaudeGlobalSetting);
+  const validateClaudeConfig = useStore((s) => s.validateClaudeConfig);
+  const validationResults = useStore((s) => s.claudeValidationResults);
 
   // Expanded state for collapsible sections
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
@@ -125,9 +131,26 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
     return () => window.removeEventListener('focus', handleFocus);
   }, [fetchGlobal]);
 
+  // Run validation when config loads or changes
+  useEffect(() => {
+    if (globalConfig?.user.exists && globalConfig.user.data) {
+      void validateClaudeConfig(globalConfig.user.data, 'user', globalConfig.user.path);
+    }
+  }, [globalConfig, validateClaudeConfig]);
+
   // Resolved settings lookup
   const resolved = useMemo(() => globalConfig?.resolved ?? [], [globalConfig]);
   const merged = useMemo(() => globalConfig?.merged ?? {}, [globalConfig]);
+
+  // Index validation results by key for per-field lookup
+  const validationsByKey = useMemo(() => {
+    const map: Record<string, ClaudeConfigValidationResult[]> = {};
+    for (const result of validationResults) {
+      if (!map[result.key]) map[result.key] = [];
+      map[result.key].push(result);
+    }
+    return map;
+  }, [validationResults]);
 
   // Determine if a setting is managed (read-only)
   const isManaged = useCallback(
@@ -250,6 +273,7 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
                   sourceLevel={getSourceLevel(def.key, resolved)}
                   disabled={isManaged(def.key)}
                   onChange={(value) => handleSettingChange(def.key, value)}
+                  validations={validationsByKey[def.key]}
                 />
               ))}
             </CollapsibleSection>
@@ -259,6 +283,79 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
   );
 };
 
+// ── Validation message display ────────────────────────────────────────────────
+
+interface ValidationMessagesProps {
+  readonly validations: ClaudeConfigValidationResult[];
+}
+
+const ValidationMessages = ({ validations }: ValidationMessagesProps): React.JSX.Element | null => {
+  if (validations.length === 0) return null;
+
+  return (
+    <div className="mt-1.5 space-y-1">
+      {validations.map((v, i) => {
+        if (v.level === 'error') {
+          return (
+            <div key={i} className="flex items-start gap-1.5 text-xs" style={{ color: '#ef4444' }}>
+              <XCircle className="mt-0.5 size-3 shrink-0" />
+              <span>{v.message}</span>
+            </div>
+          );
+        }
+        if (v.level === 'warning') {
+          return (
+            <div
+              key={i}
+              className="flex items-start gap-1.5 rounded px-2 py-1 text-xs"
+              style={{
+                backgroundColor: 'rgba(234, 179, 8, 0.1)',
+                color: '#eab308',
+                border: '1px solid rgba(234, 179, 8, 0.2)',
+              }}
+            >
+              <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+              <span>
+                {v.message}
+                {v.fix?.target && (
+                  <span style={{ color: 'rgba(234, 179, 8, 0.7)' }}>
+                    {' '}
+                    — migrate to <code className="font-mono">{v.fix.target}</code>
+                  </span>
+                )}
+              </span>
+            </div>
+          );
+        }
+        // info level
+        return (
+          <div
+            key={i}
+            className="flex items-start gap-1.5 text-xs"
+            style={{ color: 'var(--color-text-muted)' }}
+          >
+            <Info className="mt-0.5 size-3 shrink-0" />
+            <span>{v.message}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// ── Helper: get border style for validation level ─────────────────────────────
+
+function getValidationBorderStyle(
+  validations?: ClaudeConfigValidationResult[]
+): string | undefined {
+  if (!validations || validations.length === 0) return undefined;
+  const hasError = validations.some((v) => v.level === 'error');
+  if (hasError) return '1px solid rgba(239, 68, 68, 0.5)';
+  const hasWarning = validations.some((v) => v.level === 'warning');
+  if (hasWarning) return '1px solid rgba(234, 179, 8, 0.4)';
+  return undefined;
+}
+
 // ── Setting field renderer ────────────────────────────────────────────────────
 
 interface SettingFieldProps {
@@ -267,6 +364,7 @@ interface SettingFieldProps {
   readonly sourceLevel: ClaudeConfigLevel;
   readonly disabled: boolean;
   readonly onChange: (value: unknown) => void;
+  readonly validations?: ClaudeConfigValidationResult[];
 }
 
 const SettingField = ({
@@ -275,8 +373,11 @@ const SettingField = ({
   sourceLevel,
   disabled,
   onChange,
+  validations,
 }: SettingFieldProps): React.JSX.Element => {
   const { type, label, description, enumValues, defaultValue } = definition;
+  const fieldValidations = validations ?? [];
+  const borderOverride = getValidationBorderStyle(validations);
 
   // Render label with source badge
   const labelWithBadge = (
@@ -289,56 +390,74 @@ const SettingField = ({
   switch (type) {
     case 'boolean':
       return (
-        <SettingRow label="" description={description}>
-          <div className="flex items-center gap-3">
-            <span className="text-sm" style={{ color: 'var(--color-text)' }}>
-              {labelWithBadge}
-            </span>
-            <SettingsToggle
-              enabled={typeof value === 'boolean' ? value : ((defaultValue as boolean) ?? false)}
-              onChange={(v) => onChange(v)}
-              disabled={disabled}
-            />
-          </div>
-        </SettingRow>
+        <div>
+          <SettingRow label="" description={description}>
+            <div className="flex items-center gap-3">
+              <span className="text-sm" style={{ color: 'var(--color-text)' }}>
+                {labelWithBadge}
+              </span>
+              <SettingsToggle
+                enabled={typeof value === 'boolean' ? value : ((defaultValue as boolean) ?? false)}
+                onChange={(v) => onChange(v)}
+                disabled={disabled}
+              />
+            </div>
+          </SettingRow>
+          <ValidationMessages validations={fieldValidations} />
+        </div>
       );
 
     case 'enum':
       return (
-        <SettingRow label="" description={description}>
-          <div className="flex items-center gap-3">
-            <span className="text-sm" style={{ color: 'var(--color-text)' }}>
-              {labelWithBadge}
-            </span>
-            <SettingsSelect
-              value={typeof value === 'string' ? value : ((defaultValue as string) ?? '')}
-              options={(enumValues ?? []).map((v) => ({ value: v, label: v }))}
-              onChange={(v) => onChange(v)}
-              disabled={disabled}
-            />
-          </div>
-        </SettingRow>
+        <div>
+          <SettingRow label="" description={description}>
+            <div className="flex items-center gap-3">
+              <span className="text-sm" style={{ color: 'var(--color-text)' }}>
+                {labelWithBadge}
+              </span>
+              <SettingsSelect
+                value={typeof value === 'string' ? value : ((defaultValue as string) ?? '')}
+                options={(enumValues ?? []).map((v) => ({ value: v, label: v }))}
+                onChange={(v) => onChange(v)}
+                disabled={disabled}
+              />
+            </div>
+          </SettingRow>
+          <ValidationMessages validations={fieldValidations} />
+        </div>
       );
 
     case 'string':
       return (
-        <SettingRow label="" description={description}>
-          <div className="flex items-center gap-3">
-            <span className="shrink-0 text-sm" style={{ color: 'var(--color-text)' }}>
-              {labelWithBadge}
-            </span>
-            <StringInput
-              value={typeof value === 'string' ? value : ''}
-              onChange={(v) => onChange(v)}
-              disabled={disabled}
-            />
-          </div>
-        </SettingRow>
+        <div>
+          <SettingRow label="" description={description}>
+            <div className="flex items-center gap-3">
+              <span className="shrink-0 text-sm" style={{ color: 'var(--color-text)' }}>
+                {labelWithBadge}
+              </span>
+              <StringInput
+                value={typeof value === 'string' ? value : ''}
+                onChange={(v) => onChange(v)}
+                disabled={disabled}
+                borderOverride={borderOverride}
+              />
+            </div>
+          </SettingRow>
+          <ValidationMessages validations={fieldValidations} />
+        </div>
       );
 
     case 'string[]':
       return (
-        <div className="border-b py-3" style={{ borderColor: 'var(--color-border-subtle)' }}>
+        <div
+          className="border-b py-3"
+          style={{
+            borderColor: borderOverride ? undefined : 'var(--color-border-subtle)',
+            border: borderOverride,
+            borderRadius: borderOverride ? '0.375rem' : undefined,
+            padding: borderOverride ? '0.75rem' : undefined,
+          }}
+        >
           <div className="mb-2 flex items-center gap-2">
             <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
               {label}
@@ -356,12 +475,21 @@ const SettingField = ({
             placeholder={`Add ${label.toLowerCase()}...`}
             disabled={disabled}
           />
+          <ValidationMessages validations={fieldValidations} />
         </div>
       );
 
     case 'object':
       return (
-        <div className="border-b py-3" style={{ borderColor: 'var(--color-border-subtle)' }}>
+        <div
+          className="border-b py-3"
+          style={{
+            borderColor: borderOverride ? undefined : 'var(--color-border-subtle)',
+            border: borderOverride,
+            borderRadius: borderOverride ? '0.375rem' : undefined,
+            padding: borderOverride ? '0.75rem' : undefined,
+          }}
+        >
           <div className="mb-2 flex items-center gap-2">
             <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
               {label}
@@ -382,12 +510,21 @@ const SettingField = ({
             onChange={(data) => onChange(data)}
             disabled={disabled}
           />
+          <ValidationMessages validations={fieldValidations} />
         </div>
       );
 
     case 'hooks':
       return (
-        <div className="border-b py-3" style={{ borderColor: 'var(--color-border-subtle)' }}>
+        <div
+          className="border-b py-3"
+          style={{
+            borderColor: borderOverride ? undefined : 'var(--color-border-subtle)',
+            border: borderOverride,
+            borderRadius: borderOverride ? '0.375rem' : undefined,
+            padding: borderOverride ? '0.75rem' : undefined,
+          }}
+        >
           <div className="mb-2 flex items-center gap-2">
             <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
               {label}
@@ -406,16 +543,20 @@ const SettingField = ({
                 : {}
             }
           />
+          <ValidationMessages validations={fieldValidations} />
         </div>
       );
 
     default:
       return (
-        <SettingRow label={label} description={description}>
-          <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            Unsupported type: {type}
-          </span>
-        </SettingRow>
+        <div>
+          <SettingRow label={label} description={description}>
+            <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+              Unsupported type: {type}
+            </span>
+          </SettingRow>
+          <ValidationMessages validations={fieldValidations} />
+        </div>
       );
   }
 };
@@ -426,9 +567,15 @@ interface StringInputProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly disabled: boolean;
+  readonly borderOverride?: string;
 }
 
-const StringInput = ({ value, onChange, disabled }: StringInputProps): React.JSX.Element => {
+const StringInput = ({
+  value,
+  onChange,
+  disabled,
+  borderOverride,
+}: StringInputProps): React.JSX.Element => {
   const [localValue, setLocalValue] = useState(value);
 
   // Sync with external value changes
@@ -459,7 +606,7 @@ const StringInput = ({ value, onChange, disabled }: StringInputProps): React.JSX
       style={{
         backgroundColor: 'var(--color-surface-raised)',
         color: 'var(--color-text)',
-        border: '1px solid var(--color-border)',
+        border: borderOverride ?? '1px solid var(--color-border)',
         opacity: disabled ? 0.5 : 1,
       }}
     />
