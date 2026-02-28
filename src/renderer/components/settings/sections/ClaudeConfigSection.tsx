@@ -14,7 +14,8 @@ import { AlertTriangle, ChevronRight, Info, Loader2, XCircle } from 'lucide-reac
 
 import { SettingRow, SettingsSectionHeader, SettingsSelect, SettingsToggle } from '../components';
 import { KeyValueEditor } from '../components/KeyValueEditor';
-import { SourceBadge } from '../components/SourceBadge';
+import { LayerManagementPanel } from '../components/LayerManagementPanel';
+import { SourceBadgePopover } from '../components/SourceBadgePopover';
 import { StringListEditor } from '../components/StringListEditor';
 
 import type {
@@ -105,6 +106,11 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
   const updateGlobalSetting = useStore((s) => s.updateClaudeGlobalSetting);
   const validateClaudeConfig = useStore((s) => s.validateClaudeConfig);
   const validationResults = useStore((s) => s.claudeValidationResults);
+  const removeClaudeSetting = useStore((s) => s.removeClaudeSetting);
+  const moveClaudeSetting = useStore((s) => s.moveClaudeSetting);
+
+  // Layer management panel visibility
+  const [showLayerPanel, setShowLayerPanel] = useState(false);
 
   // Expanded state for collapsible sections
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
@@ -166,6 +172,56 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
     },
     [updateGlobalSetting]
   );
+
+  // Copy a setting value to a target layer (no removal from source)
+  const handleCopyTo = useCallback(
+    (settingKey: string, targetLevel: 'user' | 'local') => {
+      const resolvedSetting = resolved.find((r) => r.key === settingKey);
+      if (!resolvedSetting) return;
+      const keyPath = settingKey.split('.');
+      void updateGlobalSetting(targetLevel, keyPath, resolvedSetting.value);
+    },
+    [resolved, updateGlobalSetting]
+  );
+
+  // Remove a setting from its current layer
+  const handleRemove = useCallback(
+    (settingKey: string) => {
+      const resolvedSetting = resolved.find((r) => r.key === settingKey);
+      if (!resolvedSetting) return;
+      const level = resolvedSetting.level;
+      if (level !== 'user' && level !== 'local') return;
+      const keyPath = settingKey.split('.');
+      void removeClaudeSetting(level, keyPath);
+    },
+    [resolved, removeClaudeSetting]
+  );
+
+  // Move a setting: copy to target + remove from source
+  const handleMoveTo = useCallback(
+    (settingKey: string, sourceLevel: ClaudeConfigLevel, targetLevel: 'user' | 'local') => {
+      const keyPath = settingKey.split('.');
+      void moveClaudeSetting(sourceLevel, targetLevel, keyPath, true);
+    },
+    [moveClaudeSetting]
+  );
+
+  // ── Render layer management panel ──────────────────────────────────────
+
+  if (showLayerPanel) {
+    return (
+      <LayerManagementPanel
+        resolved={resolved}
+        onBack={() => setShowLayerPanel(false)}
+        onCopyTo={handleCopyTo}
+        onMoveTo={handleMoveTo}
+        onRemove={(key, level) => {
+          const keyPath = key.split('.');
+          void removeClaudeSetting(level, keyPath);
+        }}
+      />
+    );
+  }
 
   // ── Render loading state ────────────────────────────────────────────────
 
@@ -274,6 +330,9 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
                   disabled={isManaged(def.key)}
                   onChange={(value) => handleSettingChange(def.key, value)}
                   validations={validationsByKey[def.key]}
+                  onCopyTo={handleCopyTo}
+                  onRemove={handleRemove}
+                  onManageLayers={() => setShowLayerPanel(true)}
                 />
               ))}
             </CollapsibleSection>
@@ -365,6 +424,9 @@ interface SettingFieldProps {
   readonly disabled: boolean;
   readonly onChange: (value: unknown) => void;
   readonly validations?: ClaudeConfigValidationResult[];
+  readonly onCopyTo: (settingKey: string, targetLevel: 'user' | 'local') => void;
+  readonly onRemove: (settingKey: string) => void;
+  readonly onManageLayers: () => void;
 }
 
 const SettingField = ({
@@ -374,6 +436,9 @@ const SettingField = ({
   disabled,
   onChange,
   validations,
+  onCopyTo,
+  onRemove,
+  onManageLayers,
 }: SettingFieldProps): React.JSX.Element => {
   const { type, label, description, enumValues, defaultValue } = definition;
   const fieldValidations = validations ?? [];
@@ -383,7 +448,15 @@ const SettingField = ({
   const labelWithBadge = (
     <span className="inline-flex items-center gap-2">
       {label}
-      {sourceLevel !== 'default' && <SourceBadge level={sourceLevel} />}
+      {sourceLevel !== 'default' && (
+        <SourceBadgePopover
+          level={sourceLevel}
+          settingKey={definition.key}
+          onCopyTo={onCopyTo}
+          onRemove={onRemove}
+          onManageLayers={onManageLayers}
+        />
+      )}
     </span>
   );
 
@@ -462,7 +535,15 @@ const SettingField = ({
             <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
               {label}
             </span>
-            {sourceLevel !== 'default' && <SourceBadge level={sourceLevel} />}
+            {sourceLevel !== 'default' && (
+              <SourceBadgePopover
+                level={sourceLevel}
+                settingKey={definition.key}
+                onCopyTo={onCopyTo}
+                onRemove={onRemove}
+                onManageLayers={onManageLayers}
+              />
+            )}
           </div>
           {description && (
             <p className="mb-2 text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -494,7 +575,15 @@ const SettingField = ({
             <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
               {label}
             </span>
-            {sourceLevel !== 'default' && <SourceBadge level={sourceLevel} />}
+            {sourceLevel !== 'default' && (
+              <SourceBadgePopover
+                level={sourceLevel}
+                settingKey={definition.key}
+                onCopyTo={onCopyTo}
+                onRemove={onRemove}
+                onManageLayers={onManageLayers}
+              />
+            )}
           </div>
           {description && (
             <p className="mb-2 text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -529,7 +618,15 @@ const SettingField = ({
             <span className="text-sm font-medium" style={{ color: 'var(--color-text)' }}>
               {label}
             </span>
-            {sourceLevel !== 'default' && <SourceBadge level={sourceLevel} />}
+            {sourceLevel !== 'default' && (
+              <SourceBadgePopover
+                level={sourceLevel}
+                settingKey={definition.key}
+                onCopyTo={onCopyTo}
+                onRemove={onRemove}
+                onManageLayers={onManageLayers}
+              />
+            )}
           </div>
           {description && (
             <p className="mb-2 text-xs" style={{ color: 'var(--color-text-muted)' }}>
