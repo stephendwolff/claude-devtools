@@ -78,27 +78,6 @@ function getActionsForLevel(level: ClaudeConfigLevel): LayerAction[] {
         },
       ];
     case 'project':
-      return [
-        {
-          id: 'copy-to-user',
-          label: 'Copy to User',
-          icon: <Copy className={iconSize} />,
-          targetLevel: 'user',
-        },
-        {
-          id: 'copy-to-local',
-          label: 'Copy to Local',
-          icon: <Copy className={iconSize} />,
-          targetLevel: 'local',
-        },
-        { id: 'sep', label: '', icon: null, isSeparator: true },
-        {
-          id: 'manage-layers',
-          label: 'Manage Layers...',
-          icon: <Layers className={iconSize} />,
-          isManageLayers: true,
-        },
-      ];
     case 'managed':
       return [
         {
@@ -167,7 +146,6 @@ export const SourceBadgePopover = ({
   }, [open]);
 
   const actions = getActionsForLevel(level);
-  if (actions.length === 0) return <SourceBadge level={level} />;
 
   const handleAction = useCallback(
     (action: LayerAction) => {
@@ -182,6 +160,8 @@ export const SourceBadgePopover = ({
     },
     [settingKey, onCopyTo, onRemove, onManageLayers]
   );
+
+  if (actions.length === 0) return <SourceBadge level={level} />;
 
   return (
     <div className="relative inline-flex" ref={popoverRef}>
@@ -219,11 +199,12 @@ export const SourceBadgePopover = ({
                 className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors"
                 style={{ color: action.isRemove ? '#ef4444' : 'var(--color-text-secondary)' }}
                 onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLElement).style.backgroundColor =
-                    'var(--color-surface-raised)';
+                  const target = e.currentTarget as HTMLElement;
+                  target.style.backgroundColor = 'var(--color-surface-raised)';
                 }}
                 onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent';
+                  const target = e.currentTarget as HTMLElement;
+                  target.style.backgroundColor = 'transparent';
                 }}
               >
                 {action.icon}

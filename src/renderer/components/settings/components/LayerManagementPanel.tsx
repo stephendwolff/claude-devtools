@@ -75,7 +75,7 @@ export const LayerManagementPanel = ({
   onBack,
   onCopyTo,
   onMoveTo,
-  onRemove,
+  onRemove: _onRemove,
 }: LayerManagementPanelProps): React.JSX.Element => {
   const [filter, setFilter] = useState<FilterLevel>('all');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -152,9 +152,6 @@ export const LayerManagementPanel = ({
     return level;
   };
 
-  // Suppress unused variable warning — onRemove is part of the API for future row actions
-  void onRemove;
-
   return (
     <div>
       {/* Header */}
@@ -219,6 +216,8 @@ export const LayerManagementPanel = ({
             <div
               key={setting.key}
               className="flex items-center gap-3 px-3 py-2 transition-colors"
+              role="row"
+              tabIndex={0}
               style={{
                 borderBottom: '1px solid var(--color-border-subtle)',
                 backgroundColor: selected.has(setting.key)
@@ -227,12 +226,13 @@ export const LayerManagementPanel = ({
               }}
               onMouseEnter={(e) => {
                 if (!selected.has(setting.key)) {
-                  (e.currentTarget as HTMLElement).style.backgroundColor =
-                    'var(--color-surface-raised)';
+                  const target = e.currentTarget as HTMLElement;
+                  target.style.backgroundColor = 'var(--color-surface-raised)';
                 }
               }}
               onMouseLeave={(e) => {
-                (e.currentTarget as HTMLElement).style.backgroundColor = selected.has(setting.key)
+                const target = e.currentTarget as HTMLElement;
+                target.style.backgroundColor = selected.has(setting.key)
                   ? 'rgba(96, 165, 250, 0.05)'
                   : 'transparent';
               }}
