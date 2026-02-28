@@ -11,6 +11,7 @@ import { Loader2 } from 'lucide-react';
 import { useSettingsConfig, useSettingsHandlers } from './hooks';
 import {
   AdvancedSection,
+  ClaudeConfigSection,
   ConnectionSection,
   GeneralSection,
   NotificationsSection,
@@ -162,6 +163,8 @@ export const SettingsView = (): React.JSX.Element | null => {
               onOpenInEditor={handlers.handleOpenInEditor}
             />
           )}
+
+          {activeSection === 'claude-config' && <ClaudeConfigSection />}
         </div>
       </div>
     </div>
