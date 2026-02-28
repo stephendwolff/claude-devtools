@@ -114,6 +114,43 @@ export class ClaudeConfigManager {
     return result;
   }
 
+  /** Remove a setting from a global-level file (user or local). Cannot remove from managed/project. */
+  removeSetting(level: 'user' | 'local', keyPath: string[]): ClaudeGlobalConfig {
+    if (keyPath.length === 0) {
+      return this.getGlobalConfig();
+    }
+
+    const filePath =
+      level === 'user'
+        ? path.join(this.claudeDir, 'settings.json')
+        : path.join(this.claudeDir, 'settings.local.json');
+
+    if (!fs.existsSync(filePath)) {
+      return this.getGlobalConfig();
+    }
+
+    let data: Record<string, unknown> = {};
+    try {
+      data = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
+    } catch {
+      return this.getGlobalConfig();
+    }
+
+    // Navigate to parent and delete the key
+    let current: Record<string, unknown> = data;
+    for (let i = 0; i < keyPath.length - 1; i++) {
+      const key = keyPath[i];
+      if (typeof current[key] !== 'object' || current[key] === null) {
+        return this.getGlobalConfig(); // path doesn't exist, nothing to remove
+      }
+      current = current[key] as Record<string, unknown>;
+    }
+    delete current[keyPath[keyPath.length - 1]];
+
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf-8');
+    return this.getGlobalConfig();
+  }
+
   // ── Private helpers ─────────────────────────────────────────────────
 
   private readSettingsFile(filePath: string, level: ClaudeConfigLevel): ClaudeSettingsFile {

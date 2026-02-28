@@ -147,4 +147,54 @@ describe('ClaudeConfigManager', () => {
       expect(result).toEqual({ '/proj-a': true, '/proj-b': false });
     });
   });
+
+  describe('removeSetting', () => {
+    it('removes a top-level key from user settings', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync).mockReturnValue(
+        JSON.stringify({ model: 'claude-sonnet-4-6', effortLevel: 'high' })
+      );
+
+      manager.removeSetting('user', ['model']);
+
+      expect(fs.writeFileSync).toHaveBeenCalled();
+      const written = JSON.parse(vi.mocked(fs.writeFileSync).mock.calls[0][1] as string);
+      expect(written.model).toBeUndefined();
+      expect(written.effortLevel).toBe('high');
+    });
+
+    it('removes a nested key from local settings', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync).mockReturnValue(
+        JSON.stringify({ permissions: { defaultMode: 'plan', allow: ['Bash(git:*)'] } })
+      );
+
+      manager.removeSetting('local', ['permissions', 'defaultMode']);
+
+      expect(fs.writeFileSync).toHaveBeenCalled();
+      const written = JSON.parse(vi.mocked(fs.writeFileSync).mock.calls[0][1] as string);
+      expect(written.permissions.defaultMode).toBeUndefined();
+      expect(written.permissions.allow).toEqual(['Bash(git:*)']);
+    });
+
+    it('returns refreshed global config after removal', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ model: 'opus' }));
+
+      const result = manager.removeSetting('user', ['model']);
+
+      expect(result).toHaveProperty('user');
+      expect(result).toHaveProperty('merged');
+      expect(result).toHaveProperty('resolved');
+    });
+
+    it('handles removing from non-existent file gracefully', () => {
+      vi.mocked(fs.existsSync).mockReturnValue(false);
+
+      const result = manager.removeSetting('user', ['model']);
+
+      expect(fs.writeFileSync).not.toHaveBeenCalled();
+      expect(result).toHaveProperty('merged');
+    });
+  });
 });
