@@ -317,6 +317,7 @@ const ProjectsGrid = ({
       projectHasSettings: s.projectHasSettings,
       openSettingsTab: s.openSettingsTab,
       fetchClaudeProjectConfig: s.fetchClaudeProjectConfig,
+      selectClaudeProject: s.selectClaudeProject,
     }))
   );
 
@@ -447,6 +448,7 @@ const ProjectsGrid = ({
             hasSettings={!!repoPath && projectHasSettings[repoPath]}
             onSettingsClick={() => {
               if (repoPath) {
+                selectClaudeProject(repoPath);
                 openSettingsTab('claude-config');
                 void fetchClaudeProjectConfig(repoPath);
               }
