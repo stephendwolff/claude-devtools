@@ -42,6 +42,8 @@ export interface ClaudeGlobalConfig {
 /** Project-scoped config */
 export interface ClaudeProjectConfig {
   project: ClaudeSettingsFile;
+  /** Project-local settings (.claude/settings.local.json) — machine-specific, gitignored */
+  projectLocal: ClaudeSettingsFile;
   /** Global config for inheritance display */
   inherited: ClaudeGlobalConfig;
 }

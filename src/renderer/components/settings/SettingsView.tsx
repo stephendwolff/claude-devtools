@@ -3,7 +3,7 @@
  * Provides UI for managing notifications, display settings, and advanced options.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useStore } from '@renderer/store';
 import { Loader2 } from 'lucide-react';
@@ -26,15 +26,21 @@ export const SettingsView = (): React.JSX.Element | null => {
   const claudeValidationResults = useStore((s) => s.claudeValidationResults);
   const selectedClaudeProjectPath = useStore((s) => s.selectedClaudeProjectPath);
 
-  // Consume pending section during render (React-recommended pattern for adjusting state on prop change)
+  // Consume pending section during render (set local state only — no store updates)
   const [prevPending, setPrevPending] = useState<string | null>(null);
   if (pendingSettingsSection !== prevPending) {
     setPrevPending(pendingSettingsSection);
     if (pendingSettingsSection) {
       setActiveSection(pendingSettingsSection as SettingsSection);
-      clearPendingSettingsSection();
     }
   }
+
+  // Clear the consumed pending section in an effect (avoids store update during render)
+  useEffect(() => {
+    if (pendingSettingsSection) {
+      clearPendingSettingsSection();
+    }
+  }, [pendingSettingsSection, clearPendingSettingsSection]);
 
   // Auto-navigate to Claude Config when a project is selected from the dashboard
   const [prevProjectPath, setPrevProjectPath] = useState<string | null>(null);

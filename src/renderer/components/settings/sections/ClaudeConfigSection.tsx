@@ -6,7 +6,7 @@
  * value comes from, and appropriate input controls for each setting type.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useStore } from '@renderer/store';
 import { getSettingsBySection } from '@shared/claudeConfigSchema';
@@ -149,10 +149,21 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
     }
   }, [globalConfig, validateClaudeConfig]);
 
-  // Clear project selection when leaving the Claude Config section
+  // Clear project selection when the settings tab changes away from claude-config.
+  // We use a ref to track mount state instead of useEffect cleanup, because
+  // React StrictMode double-invokes effects (mount → unmount → remount) which
+  // would immediately clear the project selection on the first mount.
+  const isMountedRef = useRef(true);
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
-      selectClaudeProject(null);
+      isMountedRef.current = false;
+      // Defer the clear so it only runs on real unmount, not StrictMode's fake unmount
+      setTimeout(() => {
+        if (!isMountedRef.current) {
+          selectClaudeProject(null);
+        }
+      }, 0);
     };
   }, [selectClaudeProject]);
 
@@ -166,33 +177,53 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
 
   const projectMerged = useMemo(() => {
     if (!projectConfig) return merged;
-    return { ...projectConfig.inherited.merged, ...projectConfig.project.data };
+    // Project-local overrides project, both override inherited globals
+    return {
+      ...projectConfig.inherited.merged,
+      ...projectConfig.project.data,
+      ...(projectConfig.projectLocal?.data ?? {}),
+    };
   }, [projectConfig, merged]);
 
   const projectResolved = useMemo((): { key: string; level: ClaudeConfigLevel }[] => {
     if (!projectConfig) return resolved;
-    const projectKeys = new Set<string>();
-    const collectProjectKeys = (obj: Record<string, unknown>, prefix: string): void => {
+    const collectKeys = (obj: Record<string, unknown>, prefix: string, out: Set<string>): void => {
       for (const [k, v] of Object.entries(obj)) {
         const fullKey = prefix ? `${prefix}.${k}` : k;
-        projectKeys.add(fullKey);
+        out.add(fullKey);
         if (v && typeof v === 'object' && !Array.isArray(v)) {
-          collectProjectKeys(v as Record<string, unknown>, fullKey);
+          collectKeys(v as Record<string, unknown>, fullKey, out);
         }
       }
     };
-    collectProjectKeys(projectConfig.project.data, '');
+
+    const projectKeys = new Set<string>();
+    collectKeys(projectConfig.project.data, '', projectKeys);
+
+    const localKeys = new Set<string>();
+    if (projectConfig.projectLocal?.data) {
+      collectKeys(projectConfig.projectLocal.data, '', localKeys);
+    }
 
     const result: { key: string; level: ClaudeConfigLevel }[] = [
       ...projectConfig.inherited.resolved.map((r) => ({ key: r.key, level: r.level })),
     ];
 
+    // Project keys first, then local keys override (local > project > inherited)
     for (const key of projectKeys) {
       const existingIdx = result.findIndex((r) => r.key === key);
       if (existingIdx >= 0) {
         result[existingIdx] = { key, level: 'project' };
       } else {
         result.push({ key, level: 'project' });
+      }
+    }
+    for (const key of localKeys) {
+      const existingIdx = result.findIndex((r) => r.key === key);
+      if (existingIdx >= 0) {
+        result[existingIdx] = { key, level: 'local' };
+      } else {
+        result.push({ key, level: 'local' });
       }
     }
 
@@ -344,7 +375,19 @@ export const ClaudeConfigSection = (): React.JSX.Element => {
             >
               .claude/settings.json
             </code>
-            . Settings shown at 50% opacity are inherited from global config and read-only here.
+            {projectConfig.projectLocal?.exists && (
+              <>
+                {' '}
+                +{' '}
+                <code
+                  className="rounded px-1 py-0.5 font-mono text-[10px]"
+                  style={{ backgroundColor: 'var(--color-surface-raised)' }}
+                >
+                  .claude/settings.local.json
+                </code>
+              </>
+            )}
+            . Settings at 50% opacity are inherited from global config and read-only here.
           </p>
         </div>
 

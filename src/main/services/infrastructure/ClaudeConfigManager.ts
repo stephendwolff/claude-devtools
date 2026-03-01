@@ -71,12 +71,16 @@ export class ClaudeConfigManager {
   /** Read project-level settings, returns null if no settings file exists */
   getProjectConfig(projectPath: string): ClaudeProjectConfig | null {
     const settingsPath = path.join(projectPath, '.claude', 'settings.json');
-    if (!fs.existsSync(settingsPath)) return null;
+    const localPath = path.join(projectPath, '.claude', 'settings.local.json');
+
+    // Return null only if neither project settings file exists
+    if (!fs.existsSync(settingsPath) && !fs.existsSync(localPath)) return null;
 
     const project = this.readSettingsFile(settingsPath, 'project');
+    const projectLocal = this.readSettingsFile(localPath, 'local');
     const inherited = this.getGlobalConfig();
 
-    return { project, inherited };
+    return { project, projectLocal, inherited };
   }
 
   /** Update a setting in a global-level file (user or local) */
@@ -105,11 +109,13 @@ export class ClaudeConfigManager {
     return this.getProjectConfig(projectPath);
   }
 
-  /** Batch check which projects have .claude/settings.json */
+  /** Batch check which projects have .claude/settings.json or .claude/settings.local.json */
   hasProjectSettings(projectPaths: string[]): Record<string, boolean> {
     const result: Record<string, boolean> = {};
     for (const p of projectPaths) {
-      result[p] = fs.existsSync(path.join(p, '.claude', 'settings.json'));
+      result[p] =
+        fs.existsSync(path.join(p, '.claude', 'settings.json')) ||
+        fs.existsSync(path.join(p, '.claude', 'settings.local.json'));
     }
     return result;
   }
